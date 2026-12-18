@@ -30,7 +30,7 @@ export const trackId = (tr, i) => `${i}:${(tr.name || '').trim()}`;
 const IDEAL = { Keyboard: 170, Mallets: 150, Fretted: 190, Bowed: 230, Section: 300, Harp: 380, Drums: 300, Trumpet: 220, Horn: 260, Trombone: 200, Flute: 130, Sax: 190, Harmonica: 150, Bandoneon: 250, Staff: 200 };
 export function autoLayout(insts, area) {
   const W = area.w, H = area.h, gap = 18, lab = 30, n = insts.length; if (!n) return {};
-  const items = insts.map((it, i) => ({ it, a: it.aspect, ideal: IDEAL[it.constructor.name] || 200, i }));
+  const items = insts.map((it, i) => { const tr = it.tracks[0].track; return { it, a: it.aspect, ideal: (IDEAL[it.constructor.name] || 200) * (tr.scaleMap ? 2.4 : tr.backing ? .5 : 1), i }; });
   // wide instruments keep the track order; compact ones (drums, harp, horns) go last so they can share rows
   const ord = [...items.filter(x => x.a >= 2.2), ...items.filter(x => x.a < 2.2)];
   let best = null;
@@ -88,7 +88,7 @@ export class Board {
     // header: title, artist and key
     const hd = this.style.header, s = this.song;
     rec.group = -1;
-        const meta = [s.artist, this.sp.keyName, s.tempos?.[0] ? Math.round(s.tempos[0].bpm) + ' bpm' : '', s.timeSigs?.[0] ? `${s.timeSigs[0].num}/${s.timeSigs[0].den}` : ''].filter(Boolean).join('  ·  ');
+        const meta = [s.subtitle || s.artist, s.subtitle ? '' : this.sp.keyName, s.tempos?.[0] ? Math.round(s.tempos[0].bpm) + ' bpm' : '', s.timeSigs?.[0] ? `${s.timeSigs[0].num}/${s.timeSigs[0].den}` : ''].filter(Boolean).join('  ·  ');
     const mc = document.createElement('canvas').getContext('2d'); mc.font = `38px ${this.style.font}`; const tw = mc.measureText(s.title || 'Untitled').width;
     let tsz = 38; if (tw > 1100) tsz = Math.max(22, 38 * 1100 / tw);
     rec.text(meta, hd.x + Math.min(1300, tw * tsz / 38 + 36), hd.y + 34, { size: 22, a: .6 });

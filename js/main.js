@@ -2,15 +2,16 @@
 import { STYLES, styleById } from './styles/library.js';
 import { Board, planInstruments, trackId } from './engine.js';
 import { KINDS, KIND_LIST, guessKind } from './instruments.js';
-import { groupFiles, loadEntry, SF2 } from './songs.js';
+import { groupFiles, loadEntry, SF2, COLLECTIONS, libraryEntries } from './songs.js';
 import { PRESETS, LivePlayer, partsFor, humanizeSong, loadSf2 } from './audio.js';
-import { exportMp4, canExport } from './export.js';
+import { exportMp4, exportSource, canExport, measure } from './export.js';
+import { reelSource } from './reel.js';
 import { fmtTime } from './theory.js';
 
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { const v = localStorage.getItem('chalkband:' + k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('chalkband:' + k, JSON.stringify(v)); } catch {} } };
 const S = { entries: new Map(), order: [], cur: null, board: null, style: styleById(store.get('style', 'chalkboard')), playing: false, tv: 0, sf: null, sfName: '', exporting: null };
-const opts = Object.assign({ res: '1920', fps: '30', quality: '.07', intro: '2.5', preset: 'real', human: 50, useTab: true }, store.get('opts', {}));
+const opts = Object.assign({ res: 'auto', fps: '30', quality: '.07', intro: '2.5', preset: 'real', human: 50, useTab: true }, store.get('opts', {}));
 const layouts = store.get('layouts', {}), kindsStore = store.get('kinds', {});
 const view = $('view'), vctx = view.getContext('2d', { alpha: false }), over = $('overlay'), octx = over.getContext('2d');
 const live = new LivePlayer(); let audioEl = null;
@@ -45,9 +46,9 @@ async function addFiles(list) {
   groupFiles(files, S.entries);
   for (const [k, e] of S.entries) if (!before.has(k)) { if (!e.files.midi && !e.files.gp) continue; S.order.push(k); e.status = 'new'; }
   // a recording dropped alone joins the song of the same name
-  S.order = [...new Set(S.order)].filter(k => S.entries.get(k).files.midi || S.entries.get(k).files.gp);
-  S.order.sort((a, b) => S.entries.get(a).name.localeCompare(S.entries.get(b).name, undefined, { numeric: true }));
-  renderList();
+  S.order = [...new Set(S.order)].filter(k => S.entries.get(k).gen || S.entries.get(k).files.midi || S.entries.get(k).files.gp);
+  S.order.sort((a, b) => { const A = S.entries.get(a), B = S.entries.get(b); if (!!A.gen !== !!B.gen) return A.gen ? 1 : -1; return A.gen ? 0 : A.name.localeCompare(B.name, undefined, { numeric: true }); });
+  refreshFilter(); renderList();
   if (!S.cur && S.order.length) select(S.order[0]);
   else if (S.cur) { const e = S.entries.get(S.cur); if (e.files.audio && !e.audioFile) { e.audioFile = e.files.audio; renderSound(); } }
 }
@@ -65,18 +66,33 @@ document.addEventListener('drop', async e => {
 });
 $('clear').onclick = () => { stop(); S.entries.clear(); S.order = []; S.cur = null; S.board = null; renderList(); renderTracks(); drawIdle(); };
 
+let shown = 200;
+function visibleKeys() {
+  const col = $('colFilter').value, q = $('search').value.trim().toLowerCase();
+  return S.order.filter(k => { const e = S.entries.get(k); if (col === 'imported' ? e.gen : col && e.col !== col) return false; return !q || (e.name + ' ' + (e.sub || '')).toLowerCase().includes(q); });
+}
 function renderList() {
-  $('count').textContent = S.order.length ? `${S.order.length} song${S.order.length > 1 ? 's' : ''}` : 'No songs yet'; $('clear').hidden = !S.order.length;
-  const ol = $('songs'); ol.replaceChildren(...S.order.map(k => { const e = S.entries.get(k), li = document.createElement('li');
+  const vis = visibleKeys();
+  $('count').textContent = S.order.length ? `${vis.length === S.order.length ? '' : vis.length + ' of '}${S.order.length} song${S.order.length > 1 ? 's' : ''}` : 'No songs yet'; $('clear').hidden = !S.order.length;
+  const ol = $('songs'); ol.replaceChildren(...vis.slice(0, shown).map(k => { const e = S.entries.get(k), li = document.createElement('li');
     li.className = k === S.cur ? 'sel' : ''; li.tabIndex = 0;
     const b = document.createElement('b'); b.textContent = e.song?.title || e.name;
-    const sm = document.createElement('small'); const parts = [e.files.midi ? 'MIDI' : '', e.files.gp ? e.files.gp.name.split('.').pop().toUpperCase() : '', e.files.audio || e.audioFile ? '♪ recording' : ''].filter(Boolean);
+    const sm = document.createElement('small'); const parts = e.gen ? [e.sub] : [e.files.midi ? 'MIDI' : '', e.files.gp ? e.files.gp.name.split('.').pop().toUpperCase() : '', e.files.audio || e.audioFile ? '♪ recording' : ''].filter(Boolean);
     sm.textContent = parts.join(' · ') + (e.song ? ` · ${e.song.tracks.length} tracks · ${fmtTime(e.song.duration)}` : '');
     const st = document.createElement('small'); st.className = e.error ? 'err' : 'st'; st.textContent = e.error || (e.done ? '✓ exported' : e.status === 'exporting' ? 'exporting…' : '');
     li.append(b, sm); if (st.textContent) li.append(st);
     li.onclick = () => select(k); li.onkeydown = ev => { if (ev.key === 'Enter') select(k); };
     return li; }));
+  $('more').hidden = vis.length <= shown; $('more').textContent = `Show more (${vis.length - shown} more)`;
 }
+$('more').onclick = () => { shown += 300; renderList(); };
+$('search').oninput = () => { shown = 200; renderList(); };
+$('colFilter').onchange = () => { shown = 200; renderList(); };
+{ const cp = $('colPick'); cp.innerHTML = Object.entries(COLLECTIONS).map(([k, c]) => `<option value="${k}">${c.name} (${c.count})</option>`).join('');
+  $('colAdd').onclick = () => { const col = cp.value; let added = 0; for (const e of libraryEntries(col)) if (!S.entries.has(e.stem)) { S.entries.set(e.stem, e); S.order.push(e.stem); added++; }
+    refreshFilter(); $('colFilter').value = col; shown = 200; renderList(); say(added ? `Added ${added} from ${COLLECTIONS[col].name}.` : 'That collection is already in the list.'); if (!S.cur && S.order.length) select(visibleKeys()[0]); }; }
+function refreshFilter() { const f = $('colFilter'), cur = f.value, cols = [...new Set(S.order.map(k => S.entries.get(k).col).filter(Boolean))], hasImp = S.order.some(k => !S.entries.get(k).gen);
+  f.innerHTML = '<option value="">All songs</option>' + (hasImp ? '<option value="imported">Imported files</option>' : '') + cols.map(c => `<option value="${c}">${COLLECTIONS[c].name}</option>`).join(''); f.value = [...f.options].some(o => o.value === cur) ? cur : ''; }
 
 // ───────── song selection and board
 const lineupKey = song => song.tracks.map(t => t.name.trim().toLowerCase()).join('|');
@@ -216,7 +232,9 @@ async function exportEntry(k, dir) {
   let src = e.src || (e.audioFile ? 'file' : 'synth'); if (src === 'file' && !e.audioFile) src = 'synth';
   S.src = src;
   const audio = src === 'none' ? null : src === 'file' ? { kind: 'file', buffer: await decodeFile(e), offset: (e.offset || 0) / 1000 } : { kind: 'synth', opts: { ...synthOpts(board), sf: src === 'sf' ? S.sf : null } };
-  const name = safeName(e.song.title || e.name) + '.mp4', width = +opts.res, fps = +opts.fps;
+  const name = safeName(e.song.title || e.name) + '.mp4';
+  let width = +opts.res, fps = +opts.fps;
+  if (opts.res === 'auto') { const pl = await planSize(board, audio); width = pl.width; fps = pl.fps; }
   let writable = null;
   if (dir) { const fh = await dir.getFileHandle(name, { create: true }); writable = await fh.createWritable(); }
   else if (board.videoDuration > 900 && window.showSaveFilePicker && !window.claude) { try { const fh = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'MP4 video', accept: { 'video/mp4': ['.mp4'] } }] }); writable = await fh.createWritable(); } catch (err) { if (err.name === 'AbortError') throw err; } }
@@ -225,6 +243,14 @@ async function exportEntry(k, dir) {
     onProgress: (f, sec) => { const eta = f > .02 ? sec / f * (1 - f) : 0; progress(true, f, `${e.song.title || e.name}: ${(f * 100).toFixed(0)}%${eta ? ' · about ' + fmtTime(eta) + ' left' : ''}`); } });
   if (blob) await saveBlob(blob, name);
   e.done = true; e.status = ''; renderList();
+}
+// pick the largest size / frame rate whose estimated export time fits in five minutes on this computer
+const BUDGET = 300;
+async function planSize(board, audio) {
+  const tries = [[1920, +opts.fps], [1600, +opts.fps], [1280, +opts.fps], [1280, 24], [960, 24], [854, 24], [640, 24]];
+  const m = await measure(board, audio, 1920), d = board.videoDuration;
+  for (const [w, f] of tries) { const ms = m.frameMs * Math.pow(w / 1920, 1.6) + 1.5, est = d * f * ms / 1000 + d * m.audioRatio; if (est <= BUDGET * .85) { say(`Exporting at ${Math.round(w * 9 / 16)}p ${f} fps (about ${fmtTime(est)} on this computer).`); return { width: w, fps: f }; } }
+  say('This one is long for a 5-minute export; using the smallest size.'); return { width: 640, fps: 24 };
 }
 async function runExport(keys) {
   if (S.exporting || !keys.length) return; stop();
@@ -238,10 +264,26 @@ async function runExport(keys) {
   finally { S.exporting = null; progress(false); $('export').disabled = $('exportAll').disabled = !canExport(); for (const k of keys) { const e = S.entries.get(k); if (e.status === 'exporting') e.status = ''; } renderList(); }
 }
 $('export').onclick = () => S.cur && runExport([S.cur]);
-$('exportAll').onclick = () => runExport(S.order.slice());
+$('exportAll').onclick = () => runExport(visibleKeys());
+$('exportReel').onclick = async () => {
+  if (S.exporting) return; const cur = S.entries.get(S.cur); if (!cur) return say('Pick a song first.', true);
+  const keys = S.order.filter(k => cur.gen ? S.entries.get(k).col === cur.col : !S.entries.get(k).gen), entries = keys.map(k => S.entries.get(k));
+  const name = cur.gen ? COLLECTIONS[cur.col].name : 'Imported songs'; stop();
+  const ctrl = new AbortController(); S.exporting = ctrl; $('export').disabled = $('exportAll').disabled = $('exportReel').disabled = true;
+  try {
+    busy('Preparing the reel…');
+    const src = await reelSource(entries, S.style, { name, loadSong: async e => { await ensureSong(e); return e.song; }, preset: opts.preset, human: opts.human / 100, sf: S.sf, layoutFor: song => layouts[lineupKey(song)]?.any });
+    busy();
+    const width = opts.res === 'auto' ? 1280 : +opts.res, fps = opts.res === 'auto' ? 30 : +opts.fps;
+    const blob = await exportSource(src, { width, fps, hasAudio: true, bitrate: Math.round(width * width * 9 / 16 * fps * +opts.quality), signal: ctrl.signal,
+      onProgress: (f, sec) => { const eta = f > .02 ? sec / f * (1 - f) : 0; progress(true, f, `${name} reel: ${(f * 100).toFixed(0)}%${eta ? ' · about ' + fmtTime(eta) + ' left' : ''}`); } });
+    await saveBlob(blob, safeName(name + ' - reel') + '.mp4'); say('Reel exported.');
+  } catch (err) { busy(); say(err.name === 'AbortError' ? 'Export cancelled.' : 'Reel failed: ' + err.message, err.name !== 'AbortError'); console.error(err); }
+  finally { S.exporting = null; progress(false); $('export').disabled = $('exportAll').disabled = $('exportReel').disabled = !canExport(); }
+};
 $('cancel').onclick = () => S.exporting?.abort();
 
 document.fonts.addEventListener?.('loadingdone', () => { if (S.board) { S.board.baked = null; draw(); } });
 // ───────── start
 (async () => { await ensureFont(S.style.fontFamily); await document.fonts.ready; sizeCanvas(); drawIdle(); renderSound(); })();
-window.__app = { S, addFiles, select, exportEntry, runExport, opts };
+window.__app = { S, addFiles, select, exportEntry, runExport, opts, visibleKeys, renderList };

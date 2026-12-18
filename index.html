@@ -18,6 +18,10 @@
 
 <main class="app">
   <aside class="lib">
+    <div class="libadd">
+      <label for="colPick">Built-in library</label>
+      <div class="row2"><select id="colPick"></select><button id="colAdd" class="btn small">Add</button></div>
+    </div>
     <div id="drop" class="drop">
       <p><b>Drop MIDI, Guitar Pro or a whole folder here</b><br><small>.mid .gp3 .gp4 .gp5 .gp — plus .mp3/.wav recordings with the same name</small></p>
       <div class="row">
@@ -26,7 +30,9 @@
       </div>
     </div>
     <div class="libhead"><span id="count">No songs yet</span><button id="clear" class="link" hidden>Clear</button></div>
+    <div class="filters"><select id="colFilter" aria-label="Show collection"><option value="">All songs</option></select><input id="search" type="search" placeholder="Search titles" aria-label="Search titles"></div>
     <ol id="songs" class="songs"></ol>
+    <button id="more" class="btn small wide" hidden>Show more</button>
   </aside>
 
   <section class="stage">
@@ -62,13 +68,14 @@
     </details>
     <details open><summary>Video</summary>
       <div class="grid2">
-        <label>Size <select id="res"><option value="1280">720p</option><option value="1920" selected>1080p</option><option value="2560">1440p</option><option value="3840">4K</option></select></label>
+        <label>Size <select id="res"><option value="auto">Auto · ≤ 5 min each</option><option value="1280">720p</option><option value="1920" selected>1080p</option><option value="2560">1440p</option><option value="3840">4K</option></select></label>
         <label>Frames <select id="fps"><option>24</option><option selected>30</option><option>60</option></select></label>
         <label>Quality <select id="quality"><option value=".045">Small</option><option value=".07" selected>Standard</option><option value=".12">High</option></select></label>
         <label>Intro <select id="intro"><option value="0">None</option><option value="2.5" selected>Board draws itself</option></select></label>
       </div>
       <button id="export" class="btn wide primary">Export this song as MP4</button>
-      <button id="exportAll" class="btn wide">Export all songs</button>
+      <button id="exportAll" class="btn wide">Export all listed songs</button>
+      <button id="exportReel" class="btn wide">Export a reel of this collection</button>
       <div id="prog" class="prog" hidden><div class="bar"><i></i></div><span></span><button id="cancel" class="link">Cancel</button></div>
       <p class="note" id="codecNote"></p>
     </details>

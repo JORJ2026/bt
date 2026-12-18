@@ -231,7 +231,7 @@ class Fretted extends Inst {
   }
   get aspect() { return { bass: 4.6, fretless: 4.6, guitarron: 3.1, mandolin: 3.4, ukulele: 3.1, banjo: 3.7, electric: 3.9 }[this.kind] ?? 3.6; }
   subtitle() { const tn = this.tuning.slice().reverse().map(p => this.sp(p).name.replace(/-?\d+$/, '')).join(' ');
-    return `${this.label} · ${this.tuning.length} strings · ${tn}${this.tabSource === 'tab' ? ' · tab fingering' : ''}`; }
+    return `${this.label} · ${this.tuning.length} strings · ${tn}${this.tracks[0].track.scaleMap ? ' · rings: the shape, double ring: root' : this.tabSource === 'tab' ? ' · tab fingering' : ''}`; }
   geom(b) {
     const k = this.kind, n = this.tuning.length, F = this.frets;
     let W = b.w, H = b.h; const asp = this.aspect; if (W / H > asp) W = H * asp; else H = W / asp;
@@ -301,6 +301,11 @@ class Fretted extends Inst {
       if (f % 12 === 0) { pen.fillCircle(x, lerp(cy, top(x), .45), d, { a: .5 }); pen.fillCircle(x, lerp(cy, bot(x), .45), d, { a: .5 }); } else pen.fillCircle(x, cy, d, { a: .5 });
       pen.text(String(f), x, bot(x) + Math.min(14, this.H * .12), { size: clamp(this.H * .085, 8, 13), align: 'center', a: .45 });
     }
+    // lesson map: every position of the scale / chord shape, roots ringed twice
+    const map = this.tracks[0].track.scaleMap;
+    if (map) { const gap = Math.abs(this.sy(1, xn) - this.sy(0, xn)) || 6;
+      for (const m of map) { if (m.s >= n) continue; const x = m.f > 0 ? lerp(fx(m.f - 1), fx(m.f), .62) : xn - 7, y = this.sy(m.s, x), rr = clamp(gap * .42, 2.5, 8);
+        pen.circle(x, y, rr, { w: 1.4, c: 'second', a: .9 }); if (m.root) pen.circle(x, y, rr * 1.45, { w: 1.2, c: 'second', a: .9 }); } }
     // strings (heavier for the low ones); banjo's short fifth string starts at the 5th fret
     for (let s = 0; s < n; s++) {
       const xs = this.opts.fifth && s === 4 ? fx(5) : xn, w = .9 + 1.5 * s / Math.max(1, n - 1);
