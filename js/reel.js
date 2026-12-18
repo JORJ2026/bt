@@ -10,7 +10,7 @@ export async function reelSource(entries, style, o) {
   const pickIdx = []; for (let k = 0; k < Math.min(clips, entries.length); k++) pickIdx.push(Math.round(k * (entries.length - 1) / Math.max(1, Math.min(clips, entries.length) - 1)));
   const segs = []; let t = 4;
   for (const i of pickIdx) {
-    const e = entries[i], song = await loadSong(e), board = new Board(song, style, { intro: 0, layout: layoutFor?.(song) || {} });
+    const e = entries[i], song = await loadSong(e), board = new Board(song, style, { intro: 0, layout: layoutFor?.(song) || {}, ...(o.boardOpts || {}) });
     const from = Math.min(Math.max(0, song.duration * .12), Math.max(0, song.duration - clipSec)), dur = Math.min(clipSec, song.duration);
     segs.push({ board, from, dur, start: t, e }); t += dur;
   }

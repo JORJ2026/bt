@@ -21,7 +21,7 @@ const bars = s => s.split('|').map(b => b.trim().split(/\s+/).filter(Boolean));
 const I = { nylon: ['Nylon Guitar', 24], flamenco: ['Flamenco Guitar', 24], steel: ['Acoustic Guitar', 25], jazzgtr: ['Jazz Guitar', 26], clean: ['Clean Guitar', 27], drive: ['Lead Guitar', 29], dist: ['Rhythm Guitar', 30], distLead: ['Lead Guitar', 30],
   surf: ['Surf Guitar', 27], bass: ['Bass', 33], upright: ['Upright Bass', 32], dbass: ['Double Bass', 43], piano: ['Piano', 0], rhodes: ['Rhodes', 4], organ: ['Organ', 16], harpsi: ['Harpsichord', 6],
   violin: ['Violin', 40], fiddle: ['Fiddle', 110], cello: ['Cello', 42], strings: ['Strings', 48], trumpet: ['Trumpet', 56], mtrumpet: ['Muted Trumpet', 59], tsax: ['Tenor Sax', 66], asax: ['Alto Sax', 65], bsax: ['Baritone Sax', 67],
-  flute: ['Flute', 73], bandoneon: ['Bandoneon', 21], harmonica: ['Harmonica', 22], banjo: ['Banjo', 105], mandolin: ['Mandolin', 25], dobro: ['Dobro', 26], vibes: ['Vibraphone', 11], horns: ['Horns', 61], trombone: ['Trombone', 57], guitarron: ['Guitarron', 32], clarinet: ['Clarinet', 71] };
+  flute: ['Flute', 73], celesta: ['Celesta', 8], harp: ['Harp', 46], choir: ['Choir', 52], churchorgan: ['Church Organ', 19], bandoneon: ['Bandoneon', 21], harmonica: ['Harmonica', 22], banjo: ['Banjo', 105], mandolin: ['Mandolin', 25], dobro: ['Dobro', 26], vibes: ['Vibraphone', 11], horns: ['Horns', 61], trombone: ['Trombone', 57], guitarron: ['Guitarron', 32], clarinet: ['Clarinet', 71] };
 
 // ───────── drum grids
 const G = {
@@ -84,6 +84,11 @@ const STY = {
   gospel: { name: 'Bluegrass gospel', meter: [4, 4], bpm: [96, 116], drums: null, parts: [['mandolin', 'lead'], ['dobro', 'solo'], ['steel', 'comp', 'strum', { pattern: [[1, 'D', .8], [2, 'D', .7], [3, 'D', .8]] }], ['banjo', 'comp', 'arp', { low: 55, step: .5, pattern: [0, 1, 2, 0, 1, 2, 0, 1] }], ['upright', 'bass', 'root']] },
   newgrass: { name: 'Newgrass', meter: [4, 4], bpm: [110, 136], drums: 'twobeat', parts: [['mandolin', 'lead'], ['fiddle', 'solo'], ['banjo', 'comp', 'arp', { low: 55, step: .5, pattern: [0, 2, 4, 1, 3, 4, 0, 2] }], ['steel', 'comp', 'strum', { pattern: [[0, 'D', .9], [1, 'D', .8], [1.5, 'U', .6], [2, 'D', .9], [3, 'D', .8], [3.5, 'U', .6]] }], ['upright', 'bass', 'root']] },
   flatpick: { name: 'Flatpicking', meter: [4, 4], bpm: [116, 140], drums: null, parts: [['steel', 'lead'], ['mandolin', 'solo'], ['steel', 'comp', 'strum', { pattern: [[1, 'D', .8], [3, 'D', .8]] }, 'Rhythm Guitar'], ['banjo', 'comp', 'arp', { low: 55, step: .5, pattern: [0, 2, 4, 0, 2, 4, 0, 2] }], ['upright', 'bass', 'root']] },
+  // carols
+  musicbox: { name: 'Music box', meter: [4, 4], bpm: [84, 104], drums: null, parts: [['celesta', 'lead'], ['harp', 'comp', 'arp', { low: 48, step: .5, pattern: [0, 2, 4, 2, 1, 3, 4, 3] }], ['strings', 'comp', 'pad'], ['dbass', 'bass', 'root']] },
+  choirorgan: { name: 'Choir & organ', meter: [4, 4], bpm: [72, 90], drums: null, parts: [['choir', 'lead'], ['churchorgan', 'comp', 'pad', { low: 52 }], ['dbass', 'bass', 'root', { low: 36 }]] },
+  pianosolo: { name: 'Solo piano', meter: [4, 4], bpm: [76, 96], drums: null, parts: [['piano', 'lead'], ['piano', 'comp', 'arp', { low: 43, step: .5, pattern: [0, 2, 4, 2, 0, 2, 4, 2] }, 'Piano Left Hand']] },
+  rockxmas: { name: 'Rock', meter: [4, 4], bpm: [120, 140], drums: 'rock', parts: [['drive', 'lead'], ['dist', 'comp', 'power', { step: .5 }], ['organ', 'comp', 'pad'], ['bass', 'bass', 'eighths']] },
   // jazz
   swingJ: { name: 'Medium swing', meter: [4, 4], bpm: [128, 168], swing: .17, drums: 'swing', parts: [['tsax', 'lead'], ['trumpet', 'solo'], ['piano', 'comp', 'charleston'], ['upright', 'bass', 'walk']] },
   bebop: { name: 'Bebop', meter: [4, 4], bpm: [190, 236], swing: .12, drums: 'bebop', parts: [['asax', 'lead'], ['trumpet', 'solo'], ['piano', 'comp', 'charleston'], ['upright', 'bass', 'walk']] },
@@ -221,4 +226,4 @@ export function buildProg(e) {
 }
 function groupRuns(barsArr) { const u = [...new Set(barsArr)].sort((a, b) => a - b), out = []; for (const b of u) { const l = out[out.length - 1]; if (l && l[0] + l[1] === b) l[1]++; else out.push([b, 1]); } return out; }
 function closest([lo, hi], pc) { let p = lo; while (p % 12 !== pc % 12) p++; if (p + 12 <= (lo + hi) / 2 + 6) p += 12; return p; }
-export { chordName };
+export { chordName, STY, I as INSTR, G as GRIDS };

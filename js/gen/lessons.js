@@ -58,7 +58,7 @@ const chordsFor = (S, progStr, tonic, bars, offset = 0) => {
 };
 
 // ───────── catalogs
-export const LESSON_COLLECTIONS = { scales: { name: 'Guitar scale lessons', count: 500 }, intervals: { name: 'Guitar interval lessons', count: 500 }, chords: { name: 'Guitar chord lessons', count: 500 } };
+export const LESSON_COLLECTIONS = { scales: { name: 'Guitar scale lessons', count: 500 }, patterns: { name: 'Melodic patterns through scales', count: 500 }, intervals: { name: 'Guitar interval lessons', count: 500 }, chords: { name: 'Guitar chord lessons', count: 500 } };
 const KEY_ORDER = [9, 4, 7, 2, 0, 5, 10, 3, 11, 6, 1, 8];
 const INTERVALS = [['minor 2nd', 1], ['major 2nd', 2], ['minor 3rd', 3], ['major 3rd', 4], ['perfect 4th', 5], ['tritone', 6], ['perfect 5th', 7], ['minor 6th', 8], ['major 6th', 9], ['minor 7th', 10], ['major 7th', 11], ['octave', 12]];
 const PAIRS = [[5, 'strings 6 & 5'], [4, 'strings 5 & 4'], [2, 'strings 3 & 2']];
@@ -69,8 +69,13 @@ export const CHORD_TYPES = [['major', [0, 4, 7], 'M'], ['minor', [0, 3, 7], 'm']
 const SYM = { M: '', m: 'm', '7': '7', maj7: 'maj7', m7: 'm7', m7b5: 'm7♭5', dim: '°7', sus2: 'sus2', sus4: 'sus4', add9: 'add9', '6': '6', m6: 'm6', '9': '9', aug: '+' };
 const VOICE = [[5, 'root on the 6th string'], [4, 'root on the 5th string'], [3, 'root on the 4th string']];
 
+// melodic patterns: each group starts one scale step higher (lower on the way down)
+export const PATTERNS = [['groups of 3', [0, 1, 2]], ['groups of 4', [0, 1, 2, 3]], ['thirds', [0, 2]], ['up a 3rd, down a step', [0, 2, 1]], ['1-2-3-1', [0, 1, 2, 0]], ['1-3-2-4', [0, 2, 1, 3]],
+  ['triads (1-3-5)', [0, 2, 4]], ['1-2-3-5', [0, 1, 2, 4]], ['fourths', [0, 3]], ['down 3, step up', [2, 1, 0]], ['1-2-1-3', [0, 1, 0, 2]], ['sevenths arpeggio (1-3-5-7)', [0, 2, 4, 6]]];
 export function lessonEntry(col, n) {
   const num = String(n + 1).padStart(3, '0');
+  if (col === 'patterns') { const pt = PATTERNS[n % PATTERNS.length], sc = SCALES[Math.floor(n / PATTERNS.length) % SCALES.length], key = KEY_ORDER[(n * 7 + Math.floor(n / 168)) % 12], pos = Math.floor(n / 168) % 3, w = positions(key)[pos][0];
+    return { col, n, key, sc, pos, pt, title: `${num} ${pt[0]} — ${NOTE[key]} ${sc[0]}, position ${pos + 1}`, sub: `frets ${w}–${w + 4} · up and down the box over ${sc[2].replace(/\s*\|\s*/g, ' – ')}` }; }
   if (col === 'scales') {
     const sc = SCALES[n % SCALES.length], key = KEY_ORDER[Math.floor(n / SCALES.length) % 12], pos = Math.floor(n / (SCALES.length * 12)) % 3;
     const w = positions(key)[pos][0];
@@ -109,19 +114,28 @@ export function voicing(rootPc, ints, rs, near = 0) {
 
 export function buildLesson(e) {
   const r = rng(e.n * 7727 + e.col.length * 97);
-  if (e.col === 'scales') {
+  if (e.col === 'scales' || e.col === 'patterns') {
     const [name, ints, prog, feel] = e.sc, B = BACK[feel], bpm = Math.round(B[5][0] + r() * (B[5][1] - B[5][0]));
     const S = new Song({ title: e.title, artist: 'Guitar scale lessons', bpm, tonic: e.key, minor: ints.includes(3) && !ints.includes(4), subtitle: e.sub });
     if (feel === 'shuffle' || feel === 'jazz') S.swing = .17;
     const pcs = ints.map(i => (e.key + i) % 12), [w] = positions(e.key)[e.pos], box = scaleBox(pcs, w);
-    const map = box.map(x => ({ s: x.s, f: x.f, root: x.p % 12 === e.key }));
+    const DEG = ['1', '♭2', '2', '♭3', '3', '4', '♭5', '5', '♭6', '6', '♭7', '7'];
+    const map = box.map(x => ({ s: x.s, f: x.f, root: x.p % 12 === e.key, deg: DEG[(x.p - e.key + 120) % 12] }));
     const g = S.track('Lesson Guitar', B[4], { tuning: TUN.slice(), scaleMap: map });
     let q = S.barQ;                                         // after one bar count-in
     const play = (x, d, v = 90) => { S.note(g, q, d * .95, x.p, v, { s: x.s, f: x.f }); q += d; };
-    for (const x of box) play(x, .5, 92); for (const x of box.slice(0, -1).reverse()) play(x, .5, 86);
-    q = Math.ceil(q / S.barQ) * S.barQ;
-    for (let i = 0; i + 2 < box.length; i++) for (let k = 0; k < 3; k++) play(box[i + k], 1 / 3, k ? 82 : 94);   // groups of three
-    q = Math.ceil(q / S.barQ) * S.barQ;
+    if (e.col === 'patterns') {
+      const pat = e.pt[1], span = Math.max(...pat), step = pat.length % 3 === 0 ? 1 / 3 : .5;
+      for (let i = 0; i + span < box.length; i++) pat.forEach((k, j) => play(box[i + k], step, j ? 84 : 96));
+      q = Math.ceil(q / S.barQ) * S.barQ;
+      for (let i = box.length - 1 - span; i >= 0; i--) pat.forEach((k, j) => play(box[i + span - k], step, j ? 84 : 96));
+      q = Math.ceil(q / S.barQ) * S.barQ;
+    } else {
+      for (const x of box) play(x, .5, 92); for (const x of box.slice(0, -1).reverse()) play(x, .5, 86);
+      q = Math.ceil(q / S.barQ) * S.barQ;
+      for (let i = 0; i + 2 < box.length; i++) for (let k = 0; k < 3; k++) play(box[i + k], 1 / 3, k ? 82 : 94);   // groups of three
+      q = Math.ceil(q / S.barQ) * S.barQ;
+    }
     const b0 = q / S.barQ, chords = chordsFor(S, prog, e.key, b0 + 10, 0);
     // eight bars of phrases from the box
     const byP = new Map(box.map(x => [x.p, x])); let prev = box[Math.floor(box.length / 2)];
@@ -130,8 +144,10 @@ export function buildLesson(e) {
         const strong = Math.abs(q % 1) < 1e-6, cand = box.filter(x => Math.abs(x.p - prev.p) <= (strong ? 5 : 3) && (!strong || tones.includes(x.p % 12)));
         prev = cand.length ? pick(r, cand) : prev; play(prev, L, strong ? 94 : 84); } }
     const roots = box.filter(x => x.p % 12 === e.key); play(roots[roots.length > 1 ? 1 : 0] || box[0], S.barQ, 96);
-    backing(S, chords.filter(c => c.q < q), feel, r);
-    S.setChords(chords.filter(c => c.q < q && c.q >= S.barQ)); S.lesson = { pcs, root: e.key, what: `${NOTE[e.key]} ${name}` };
+    S.yourTurn = [q * S.spq, (q + 4 * S.barQ) * S.spq]; q += 4 * S.barQ;          // your turn: four bars of backing to play along
+    const all = chordsFor(S, prog, e.key, Math.ceil(q / S.barQ) + 1, 0);
+    backing(S, all.filter(c => c.q < q), feel, r); chords.length = 0; chords.push(...all);
+    S.setChords(chords.filter(c => c.q < q && c.q >= S.barQ)); S.lesson = { pcs, root: e.key, what: e.col === 'patterns' ? `${e.pt[0]} in ${NOTE[e.key]} ${name}` : `${NOTE[e.key]} ${name}`, yourTurn: S.yourTurn, ints };
     return S.finish();
   }
   if (e.col === 'intervals') {

@@ -61,6 +61,7 @@ export const KINDS = {
   bandoneon: { label: 'Bandoneon (chromatic system)', cls: 'Bandoneon', o: {} },
   accordion: { label: 'Button accordion (C-system)', cls: 'Bandoneon', o: { accordion: true } },
   choir: { label: 'Choir', cls: 'Staff', o: { choir: true } },
+  tab: { label: 'Guitar tab', cls: 'Tab', o: {} },
   staff: { label: 'Score', cls: 'Staff', o: {} },
 };
 export const KIND_LIST = Object.keys(KINDS);
@@ -313,7 +314,8 @@ class Fretted extends Inst {
     const map = this.tracks[0].track.scaleMap;
     if (map) { const gap = Math.abs(this.sy(1, xn) - this.sy(0, xn)) || 6;
       for (const m of map) { if (m.s >= n) continue; const x = m.f > 0 ? lerp(fx(m.f - 1), fx(m.f), .62) : xn - 7, y = this.sy(m.s, x), rr = clamp(gap * .42, 2.5, 8);
-        pen.circle(x, y, rr, { w: 1.4, c: 'second', a: .9 }); if (m.root) pen.circle(x, y, rr * 1.45, { w: 1.2, c: 'second', a: .9 }); } }
+        pen.circle(x, y, rr, { w: 1.4, c: 'second', a: .9 }); if (m.root) pen.circle(x, y, rr * 1.45, { w: 1.2, c: 'second', a: .9 });
+        if (m.deg && rr >= 4) pen.text(m.deg, x, y - rr * 1.6, { size: clamp(rr * 1.5, 10, 15), align: 'center', c: 'second', a: .95 }); } }
     // strings (heavier for the low ones); banjo's short fifth string starts at the 5th fret
     for (let s = 0; s < n; s++) {
       const xs = this.opts.fifth && s === 4 ? fx(5) : xn, w = .9 + 1.5 * s / Math.max(1, n - 1);
@@ -719,9 +721,35 @@ class Staff extends Inst {
 
 Mallets.prototype.lessonMark = function (pen, pcs, root) { for (let p = this.lo; p <= this.hi; p++) if (pcs.has(p % 12)) { const [x, y, w, h] = this.bar(p); pen.fillCircle(x + w / 2, y + h - w * .5, w * .18, { c: 'second' }); if (p % 12 === root) pen.circle(x + w / 2, y + h - w * .5, w * .34, { w: 1.2, c: 'second' }); } };
 Bandoneon.prototype.lessonMark = function (pen, pcs, root) { for (let p = this.lo; p < this.lo + this.cols * 3; p++) if (pcs.has(p % 12)) { const [x, y, r] = this.btn(p); pen.circle(x, y, r * (p % 12 === root ? 1.5 : 1.25), { w: 1.2, c: 'second' }); } };
-const CLS = { Keyboard, Mallets, Fretted, Bowed, Section, Harp, Drums, Trumpet, Horn, Trombone, Flute, Sax, Harmonica, Bandoneon, Staff };
+// ───────────────────────────── scrolling guitar tab: one line per string, fret numbers, a playhead
+class Tab extends Inst {
+  prepare() {
+    const k = guessKind(this.tracks[0].track), fk = KINDS[k]?.cls === 'Fretted' ? k : 'electric';
+    this.fr = new Fretted({ id: this.id + ':f', kind: fk, name: this.name, label: '', tracks: this.tracks, sp: this.sp, opts: { ...KINDS[fk].o }, useTab: this.useTab });
+    this.tuning = this.fr.tuning; this.minDur = .1;
+  }
+  get aspect() { return 6.4; }
+  subtitle() { return `Tab · ${this.tuning.length} strings · ${this.tuning.slice().reverse().map(p => this.sp(p).name.replace(/-?\d+$/, '')).join(' ')}`; }
+  geom(b) { const n = this.tuning.length; this.b = b; this.gap = Math.min(b.h / (n + 1.2), 26); this.y0 = b.y + (b.h - this.gap * (n - 1)) / 2; this.px = b.x + b.w * .24; this.pps = b.w / 6.5; }
+  body(pen) { const { b, gap, y0 } = this, n = this.tuning.length;
+    for (let s = 0; s < n; s++) { pen.line(b.x + gap * 2.2, y0 + s * gap, b.x + b.w, y0 + s * gap, { w: 1.1, a: .8, wob: .2 }); pen.text(this.sp(this.tuning[s]).letter, b.x + gap * 1.6, y0 + s * gap + gap * .3, { size: gap * .8, align: 'right', a: .7 }); }
+    ['T', 'A', 'B'].forEach((ch, i) => pen.text(ch, b.x + gap * 2.9, y0 + gap * (n - 1) * (.18 + i * .32) + gap * .35, { size: gap * 1.05, align: 'center' }));
+    pen.line(b.x + gap * 2.2, y0, b.x + gap * 2.2, y0 + (n - 1) * gap, { w: 2 }); pen.line(this.px, y0 - gap * .7, this.px, y0 + (n - .3) * gap, { w: 1.4, a: .45 }); }
+  draw(pen, t) {
+    const { b, gap, y0 } = this, t0 = t - (this.px - b.x - gap * 4) / this.pps, t1 = t + (b.x + b.w - this.px) / this.pps, sz = gap * .95;
+    for (const n of this.notes) { if (n.t1 < t0 - 1) continue; if (n.t0 > t1) break; if (n.s === undefined || n.s < 0) continue;
+      const x = this.px + (n.t0 - t) * this.pps; if (x < b.x + gap * 4 || x > b.x + b.w - gap) continue;
+      const on = t >= n.t0 && t < Math.max(n.t1, n.t0 + .12), y = y0 + n.s * gap, label = n.dead ? 'x' : String(n.f);
+      pen.fillRect(x - sz * .32 * label.length, y - sz * .45, sz * .64 * label.length, sz * .9, { c: 'rgba(0,0,0,0)', a: 0 });
+      pen.text(label, x, y + sz * .34, { size: sz, align: 'center', c: on ? this.color(n) : 'ink', a: on ? 1 : .85, weight: on ? 'bold' : '' });
+      if (n.bend) pen.text('↗', x + sz * .6, y - sz * .3, { size: sz * .7, c: on ? this.color(n) : 'ink', a: .8 }); }
+  }
+}
+const CLS = { Tab, Keyboard, Mallets, Fretted, Bowed, Section, Harp, Drums, Trumpet, Horn, Trombone, Flute, Sax, Harmonica, Bandoneon, Staff };
 export function makeInstrument({ id, kind, name, tracks, sp, useTab, lesson }) {
   const k = KINDS[kind] || KINDS.staff;
   return new CLS[k.cls]({ id, kind, name, label: k.label, tracks, sp, opts: { ...k.o }, useTab, lesson });
 }
+export const FAMILY = { Fretted: 'guitars', Tab: 'tab', Keyboard: 'keys', Mallets: 'keys', Bowed: 'strings', Section: 'strings', Harp: 'strings', Drums: 'drums', Trumpet: 'winds', Horn: 'winds', Trombone: 'winds', Flute: 'winds', Sax: 'winds', Harmonica: 'winds', Bandoneon: 'winds', Staff: 'voices' };
+export const familyOf = kind => { const c = KINDS[kind]?.cls; if (c === 'Fretted' && /bass|guitarron/.test(kind)) return 'basses'; return FAMILY[c] || 'voices'; };
 export const SIZE_PRIORITY = { Drums: 9, Harp: 7, Horn: 6, Trumpet: 5, Bandoneon: 6, Trombone: 5 };

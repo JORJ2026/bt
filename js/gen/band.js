@@ -37,7 +37,7 @@ export class Song {
   finish() {
     let dur = 0; for (const t of this.tracks) { t.notes.sort((a, b) => a.t0 - b.t0 || a.p - b.p); for (const n of t.notes) dur = Math.max(dur, n.t1); }
     return { title: this.title, artist: this.artist || '', subtitle: this.subtitle || '', source: 'library', sourceNote: 'Built-in library', duration: dur, tempos: [{ t: 0, bpm: this.bpm }], timeSigs: [{ t: 0, num: this.num, den: this.den }],
-      tracks: this.tracks.filter(t => t.notes.length), chords: this.chords, lesson: this.lesson, keySig: { tonic: this.tonic % 12, minor: !!this.minor, fromFile: true }, qToSec: q => q * this.spq };
+      tracks: this.tracks.filter(t => t.notes.length), chords: this.chords, lesson: this.lesson, yourTurn: this.yourTurn || null, keySig: { tonic: this.tonic % 12, minor: !!this.minor, fromFile: true }, qToSec: q => q * this.spq };
   }
 }
 

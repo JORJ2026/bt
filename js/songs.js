@@ -5,11 +5,12 @@ import { parseGpBinary } from './parse-gp.js';
 import { parseGpif } from './parse-gpif.js';
 import { progEntry, buildProg, PROG_COLLECTIONS } from './gen/progressions.js';
 import { lessonEntry, buildLesson, LESSON_COLLECTIONS } from './gen/lessons.js';
-export const COLLECTIONS = { ...PROG_COLLECTIONS, ...LESSON_COLLECTIONS };
+import { carolEntry, buildCarol, CAROL_COLLECTION } from './gen/carols.js';
+export const COLLECTIONS = { christmas: CAROL_COLLECTION, ...PROG_COLLECTIONS, ...LESSON_COLLECTIONS };
 // built-in library entries: generated on demand from their number
 export function libraryEntries(col) {
   const out = [], isProg = !!PROG_COLLECTIONS[col];
-  for (let n = 0; n < COLLECTIONS[col].count; n++) { const d = isProg ? progEntry(col, n) : lessonEntry(col, n);
+  for (let n = 0; n < COLLECTIONS[col].count; n++) { const d = col === 'christmas' ? carolEntry(n) : isProg ? progEntry(col, n) : lessonEntry(col, n);
     out.push({ stem: `lib:${col}:${n}`, name: d.title, sub: d.sub, files: {}, gen: d, col }); }
   return out;
 }
@@ -62,7 +63,7 @@ export function mergeTab(mid, gp) {
 }
 // entry → song (parsed and merged)
 export async function loadEntry(e, prefer = 'both') {
-  if (e.gen) { const song = PROG_COLLECTIONS[e.gen.col] ? buildProg(e.gen) : buildLesson(e.gen); return song; }
+  if (e.gen) { const song = e.gen.col === 'christmas' ? buildCarol(e.gen) : PROG_COLLECTIONS[e.gen.col] ? buildProg(e.gen) : buildLesson(e.gen); return song; }
   const { midi, gp } = e.files; let song;
   if (midi && gp && prefer === 'both') { song = await readSong(midi); try { const g = await readSong(gp); mergeTab(song, g); song.sourceNote = `MIDI timing + ${g.source.toUpperCase()} fingering`; } catch (err) { song.sourceNote = 'MIDI (Guitar Pro file could not be read: ' + err.message + ')'; } }
   else if (gp && (prefer === 'gp' || !midi)) { song = await readSong(gp); song.sourceNote = song.source.toUpperCase(); }

@@ -12,7 +12,7 @@ import { fmtTime } from './theory.js';
 const $ = id => document.getElementById(id);
 const store = { get(k, d) { try { const v = localStorage.getItem('chalkband:' + k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('chalkband:' + k, JSON.stringify(v)); } catch {} } };
 const S = { entries: new Map(), order: [], cur: null, board: null, style: styleById(store.get('style', 'chalkboard')), playing: false, tv: 0, sf: null, sfName: '', exporting: null };
-const opts = Object.assign({ res: 'auto', fps: '30', quality: '.07', intro: '2.5', preset: 'real', human: 50, useTab: true }, store.get('opts', {}));
+const opts = Object.assign({ tab: 'lead', exclude: [], res: 'auto', fps: '30', quality: '.07', intro: '2.5', preset: 'real', human: 50, useTab: true }, store.get('opts', {}));
 const layouts = store.get('layouts', {}), kindsStore = store.get('kinds', {});
 const view = $('view'), vctx = view.getContext('2d', { alpha: false }), over = $('overlay'), octx = over.getContext('2d');
 const live = new LivePlayer(); let audioEl = null;
@@ -36,6 +36,10 @@ $('preset').innerHTML = Object.entries(PRESETS).map(([k, p]) => `<option value="
 for (const k of ['res', 'fps', 'quality', 'intro', 'preset']) { $(k).value = opts[k]; $(k).onchange = () => { opts[k] = $(k).value; store.set('opts', opts); if (k === 'intro') rebuild(); if (k === 'preset' && S.playing) restartAudio(); }; }
 $('human').value = opts.human; $('humv').textContent = opts.human + '%';
 $('human').oninput = () => { opts.human = +$('human').value; $('humv').textContent = opts.human + '%'; store.set('opts', opts); };
+$('tabMode').value = opts.tab; $('tabMode').onchange = () => { opts.tab = $('tabMode').value; store.set('opts', opts); rebuild(); };
+{ const F = [['guitars', 'Guitars'], ['basses', 'Basses'], ['tab', 'Guitar tab'], ['keys', 'Keys & mallets'], ['strings', 'Strings & harp'], ['winds', 'Winds & brass'], ['drums', 'Drums'], ['voices', 'Voices & score']];
+  $('families').innerHTML = F.map(([k, t]) => `<label><input type="checkbox" value="${k}"${opts.exclude.includes(k) ? '' : ' checked'}> ${t}</label>`).join('');
+  $('families').onchange = () => { opts.exclude = [...$('families').querySelectorAll('input')].filter(i => !i.checked).map(i => i.value); store.set('opts', opts); rebuild(); }; }
 $('useTab').checked = opts.useTab; $('useTab').onchange = () => { opts.useTab = $('useTab').checked; store.set('opts', opts); rebuild(); };
 if (!canExport()) { $('codecNote').textContent = 'This browser cannot make MP4 files (no WebCodecs). Use a recent Chrome, Edge or Safari.'; $('export').disabled = $('exportAll').disabled = true; }
 
@@ -118,7 +122,7 @@ function overridesFor(song) {
 function rebuild() {
   const e = S.entries.get(S.cur); if (!e?.song) { drawIdle(); return; }
   const song = e.song, lk = lineupKey(song);
-  S.board = new Board(song, S.style, { overrides: overridesFor(song), layout: (layouts[lk] || {})[S.style.area.w + 'x' + S.style.area.h] || layouts[lk]?.any || {}, intro: +opts.intro, useTab: opts.useTab });
+  S.board = new Board(song, S.style, { overrides: overridesFor(song), layout: (layouts[lk] || {})[S.style.area.w + 'x' + S.style.area.h] || layouts[lk]?.any || {}, intro: +opts.intro, useTab: opts.useTab, tab: opts.tab, exclude: opts.exclude });
   S.tv = Math.min(S.tv, S.board.videoDuration);
   renderTracks(); draw();
 }
@@ -229,7 +233,7 @@ async function saveBlob(blob, name) {
 }
 async function exportEntry(k, dir) {
   const e = S.entries.get(k); await ensureSong(e);
-  const lk = lineupKey(e.song), board = new Board(e.song, S.style, { overrides: overridesFor(e.song), layout: layouts[lk]?.any || {}, intro: +opts.intro, useTab: opts.useTab });
+  const lk = lineupKey(e.song), board = new Board(e.song, S.style, { overrides: overridesFor(e.song), layout: layouts[lk]?.any || {}, intro: +opts.intro, useTab: opts.useTab, tab: opts.tab, exclude: opts.exclude });
   await ensureFont(S.style.fontFamily);
   let src = e.src || (e.audioFile ? 'file' : 'sampled'); if (src === 'file' && !e.audioFile) src = 'sampled';
   S.src = src;
@@ -274,7 +278,7 @@ $('exportReel').onclick = async () => {
   const ctrl = new AbortController(); S.exporting = ctrl; $('export').disabled = $('exportAll').disabled = $('exportReel').disabled = true;
   try {
     busy('Preparing the reel…');
-    const src = await reelSource(entries, S.style, { name, loadSong: async e => { await ensureSong(e); return e.song; }, preset: opts.preset, human: opts.human / 100, sf: { bank }, prepare: parts => bank.prepare(parts), layoutFor: song => layouts[lineupKey(song)]?.any });
+    const src = await reelSource(entries, S.style, { name, boardOpts: { tab: opts.tab, exclude: opts.exclude }, loadSong: async e => { await ensureSong(e); return e.song; }, preset: opts.preset, human: opts.human / 100, sf: { bank }, prepare: parts => bank.prepare(parts), layoutFor: song => layouts[lineupKey(song)]?.any });
     busy();
     const width = opts.res === 'auto' ? 1280 : +opts.res, fps = opts.res === 'auto' ? 30 : +opts.fps;
     const blob = await exportSource(src, { width, fps, hasAudio: true, bitrate: Math.round(width * width * 9 / 16 * fps * +opts.quality), signal: ctrl.signal,

@@ -1,13 +1,13 @@
 // The board: builds the instruments for a song, lays them out, bakes the static chalk once, and draws any frame.
 import { Pen } from './pen.js';
-import { makeInstrument, guessKind, KINDS } from './instruments.js';
+import { makeInstrument, guessKind, KINDS, familyOf } from './instruments.js';
 import { findKey, makeSpeller, fmtTime } from './theory.js';
 import { chordTimeline } from './chords.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
 // Song → instrument specs (one per track; a "left hand" piano part joins its right hand on one keyboard)
-export function planInstruments(song, overrides = {}) {
+export function planInstruments(song, overrides = {}, opts = {}) {
   const specs = [];
   song.tracks.forEach((tr, i) => {
     const id = trackId(tr, i), ov = overrides[id] || {};
@@ -22,13 +22,21 @@ export function planInstruments(song, overrides = {}) {
     const mate = specs.find(o => o !== s && !o.merged && kb(o) && o.kind === s.kind && (/right|\brh\b/i.test(o.name) || o.name.trim().toLowerCase() === base || o.name.toLowerCase().startsWith(base)));
     if (mate && !(overrides[s.id]?.separate)) { mate.tracks.push(s.tracks[0]); s.merged = mate.id; mate.name = mate.name.replace(/\s*(right hand|rh|r\.h\.)\s*/i, ' ').trim() || mate.name; mate.hands = true; }
   }
-  return specs.filter(s => !s.merged);
+  const out = specs.filter(s => !s.merged);
+  // tab view under the first guitar (the lesson guitar when there is one)
+  if (opts.tab && opts.tab !== 'off') {
+    const fr = out.filter(s => KINDS[s.kind]?.cls === 'Fretted' && !/bass|guitarron/.test(s.kind));
+    const pickT = opts.tab === 'all' ? fr : fr.filter(s => s.tracks[0].track.scaleMap).concat(fr).slice(0, 1);
+    for (const s of pickT) out.splice(out.indexOf(s) + 1, 0, { id: s.id + ':tab', kind: 'tab', name: s.name + ' (tab)', tracks: s.tracks, hidden: false, order: s.order + .5 });
+  }
+  if (opts.exclude) for (const s of out) if (opts.exclude.includes(familyOf(s.kind))) s.hidden = true;
+  return out;
 }
 export const trackId = (tr, i) => `${i}:${(tr.name || '').trim()}`;
 
 // Rows of instruments: try every way of breaking the (ordered) list into rows and keep the one where the
 // worst-served instrument is as large as possible compared with the height it wants (ties: more drawn area).
-const IDEAL = { Keyboard: 170, Mallets: 150, Fretted: 190, Bowed: 230, Section: 300, Harp: 380, Drums: 300, Trumpet: 220, Horn: 260, Trombone: 200, Flute: 130, Sax: 190, Harmonica: 150, Bandoneon: 250, Staff: 200 };
+const IDEAL = { Tab: 150, Keyboard: 170, Mallets: 150, Fretted: 190, Bowed: 230, Section: 300, Harp: 380, Drums: 300, Trumpet: 220, Horn: 260, Trombone: 200, Flute: 130, Sax: 190, Harmonica: 150, Bandoneon: 250, Staff: 200 };
 export function autoLayout(insts, area) {
   const W = area.w, H = area.h, gap = 18, lab = 30, n = insts.length; if (!n) return {};
   const items = insts.map((it, i) => { const tr = it.tracks[0].track; return { it, a: it.aspect, ideal: (IDEAL[it.constructor.name] || 200) * (tr.scaleMap ? 2.4 : tr.backing ? .5 : 1), i }; });
@@ -65,7 +73,7 @@ export class Board {
   constructor(song, style, opts = {}) {
     this.song = song; this.style = style; this.opts = opts;
     this.key = song.keySig || findKey(song.tracks); this.sp = makeSpeller(this.key);
-    const specs = planInstruments(song, opts.overrides || {});
+    const specs = planInstruments(song, opts.overrides || {}, { tab: opts.tab, exclude: opts.exclude });
     this.specs = specs;
     this.insts = specs.filter(s => !s.hidden).map(s => makeInstrument({ ...s, sp: this.sp, useTab: opts.useTab !== false, lesson: song.lesson || null }));
     this.chords = opts.chords === false ? [] : chordTimeline(song, this.sp);
@@ -132,6 +140,8 @@ export class Board {
     const hd = this.style.header, d = this.duration, u = clamp(t / d);
     pen.text(`${fmtTime(Math.min(t, d))} / ${fmtTime(d)}`, hd.x + hd.w, hd.y + 36, { size: 24, align: 'right', a: .8 });
     if (this.chords.length) this.chordStrip(pen, t, hd);
+    const yt = this.song.yourTurn || this.song.lesson?.yourTurn; if (yt && t >= yt[0] && t < yt[1]) { const a = this.style.area;
+      pen.text(`Your turn — play along · ${Math.ceil(yt[1] - t)}`, a.x + a.w / 2, a.y + 8, { size: 34, align: 'center', c: 'accent' }); }
     const sl = this.style.slate, py = sl.y + sl.h - 14;
     pen.line(sl.x + 30, py, sl.x + 30 + (sl.w - 60) * u, py, { w: 2.4, c: 'accent', a: .8, wob: 0 });
     pen.fillCircle(sl.x + 30 + (sl.w - 60) * u, py, 4, { c: 'accent' });

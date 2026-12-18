@@ -68,3 +68,5 @@ summary::-webkit-details-marker{display:none}
 .row2{display:flex;gap:8px}.row2 select{flex:1}
 .filters{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
 .filters input{background:#0c1711;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;font-size:16px}
+.fams{border:1px solid var(--line);border-radius:10px;margin:10px 0;padding:6px 10px}.fams legend{color:var(--dim);font-size:13px;padding:0 4px}
+#families{display:flex;flex-wrap:wrap;gap:2px 12px}#families label{display:flex;gap:6px;align-items:center;margin:0;color:var(--ink);font-size:14px;min-height:34px;cursor:pointer}
