@@ -4,6 +4,22 @@ A web app that turns MIDI and Guitar Pro files into videos where **every track i
 
 Everything runs in the browser. Nothing is uploaded anywhere.
 
+## Built-in library: 3,500 songs and lessons
+
+Pick a collection under **Built-in library** and press **Add**. Each item is generated in the browser from its number (the same song every time), so the site stays small.
+
+| Collection | 500 of | What varies |
+|---|---|---|
+| Andalusian cadence songs | i–♭VII–♭VI–V in 6 forms (classic, two chords a bar, sevenths, Phrygian, extended, lament bass) | 12 keys × 12 styles: rumba flamenca, sevillanas, surf, metal, bolero, tango, baroque chaconne, jazz waltz, pop ballad, mariachi, 12/8 blues rock, bossa |
+| Blues progressions | 12-bar, quick change, ii–V turnaround, minor, 8-bar, 16-bar, jazz blues, stop-time | Chicago and Texas shuffle, slow 12/8, boogie-woogie, jump, Delta acoustic, funk, blues rock, rumba blues, jazz blues |
+| Bluegrass progressions | I–IV–V breakdown, salty-dog changes, fiddle-tune A part, gospel, minor mountain, two-chord old-time | breakdown, fiddle tune, waltz, gospel, newgrass, flatpicking — banjo rolls, mandolin chop, boom-chuck guitar, fiddle |
+| Jazz progressions | ii–V–I major and minor, I–vi–ii–V, iii–vi–ii–V, cycle of fourths, rhythm changes A and bridge, tritone sub, backdoor, Dorian vamp, minor swing | medium swing, bebop, ballad, bossa nova, jazz waltz, gypsy jazz, organ trio, fusion, Latin jazz |
+| Guitar scale lessons | 14 scales (pentatonics, blues, the modes, harmonic/melodic minor, Phrygian dominant…) | 12 keys × 3 positions (root on the 6th, 5th, 4th string). Up and down the box, groups of three, then 8 bars of phrases over a backing band |
+| Guitar interval lessons | 12 intervals from minor 2nd to octave on three string pairs, plus the major scale in 2nds, 3rds, 4ths, 5ths, 6ths and octaves | melodic up, down, then together, over a drone |
+| Guitar chord lessons | 14 chord types (major … dominant 9, augmented) | 12 roots × root on the 6th, 5th or 4th string; strum, arpeggio, then in a progression |
+
+Every board shows the chords at the top: the one sounding now in the accent colour and the next ones after it (for imported MIDI and Guitar Pro files the chords are worked out from the notes). Lessons draw the whole shape on the fretboard (rings, roots double-ringed) and play it with exact strings and frets; the same notes are also marked on every other instrument on the board (keys, bass neck, string fingerboards). **Export a reel of this collection** makes one video per collection: a title card, clips from across the collection, then a scrolling list of every title.
+
 ## Use it
 
 1. Open the page (see *Publish on GitHub Pages* below, or run it locally).
@@ -12,12 +28,13 @@ Everything runs in the browser. Nothing is uploaded anywhere.
 3. Pick a song, press ▶ (or Space). Choose a **Look** at the top right.
 4. **Sound** panel — choose the soundtrack:
    - the matched or added recording (with an offset slider to line it up),
-   - **Built-in instruments** played from the notes, with the EasyMix Studio "make MIDI sound real" treatments (human timing/velocity/length, smoothing EQ, instrument body, human volume drift, a real room, ensemble width, analog drift, glue) and a *Human feel* amount,
+   - **Sampled instruments** (the default without a recording): real recorded instruments from the FluidR3 General MIDI set, loaded on demand per instrument,
+   - **Built-in synth** played from the notes (works offline), with the EasyMix Studio "make MIDI sound real" treatments (human timing/velocity/length, smoothing EQ, instrument body, human volume drift, a real room, ensemble width, analog drift, glue) and a *Human feel* amount,
    - a **SoundFont** (`.sf2`) you load, for sampled instruments,
    - or silent.
 5. **Tracks** panel — change which instrument a track is drawn as, or hide it. A piano's left-hand track is joined to the right hand on one keyboard (second hand in a second colour).
 6. **Arrange** (under the picture) — drag instruments to move them, drag a corner to resize. The arrangement is remembered for every song with the same band. *Reset layout* goes back to the automatic one.
-7. **Video** panel — size (720p–4K), frame rate, quality, intro (the board draws itself). **Export this song** or **Export all songs**.
+7. **Video** panel — size, frame rate, quality, intro (the board draws itself). The default size, **Auto · ≤ 5 min each**, times your computer on the song first and picks the largest size and frame rate that will finish within five minutes. **Export this song**, **Export all listed songs** (respects the collection filter and search), or **Export a reel of this collection**.
    - In Chrome/Edge, *Export all* asks for a folder once and writes every MP4 into it. Elsewhere each video downloads in turn.
    - Videos longer than 15 minutes are streamed straight to disk in Chrome/Edge (you pick where to save first), so very long pieces don't fill memory.
 
@@ -73,7 +90,11 @@ js/theory.js          key, note spelling, string/fret solver, valve fingering
 js/pen.js             hand-drawn strokes
 js/audio.js           built-in sound engine, realism chain, SoundFont player
 js/export.js          WebCodecs → MP4
-js/songs.js           import, matching files by name, MIDI + Guitar Pro merge
+js/songs.js           import, matching files by name, MIDI + Guitar Pro merge, library entries
+js/gen/band.js        arranger: chord shapes, melody, comping, bass lines, drum grids
+js/gen/progressions.js  Andalusian, blues, bluegrass and jazz collections
+js/gen/lessons.js     scale, interval and chord lessons
+js/reel.js            collection reels
 js/parse-midi.js      Standard MIDI Files
 js/parse-gp.js        Guitar Pro 3/4/5
 js/parse-gpif.js      Guitar Pro 7/8 (.gp)
@@ -85,6 +106,7 @@ vendor/mp4-muxer.mjs  MP4 muxer (MIT, Vanilagy)
 
 - Looks after the Lemo-Opuscar style library by Lemomo / LemoLab (code MIT; style names theirs). Chalkboard slate, frame, chalk and grain ported from its Chalkboard style.
 - "Make MIDI sound real" treatment and instrument models after EasyMix Studio by Jack Orville Rose Jr.
+- Sampled instruments: FluidR3 GM by Frank Wen (CC BY 3.0), packaged by [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts), loaded from GitHub at run time.
 - [mp4-muxer](https://github.com/Vanilagy/mp4-muxer) by Vanilagy (MIT), in `vendor/`.
 - Guitar Pro format knowledge from the PyGuitarPro and alphaTab projects (re-written here).
 - Fonts from Google Fonts (SIL Open Font License).

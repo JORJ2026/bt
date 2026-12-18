@@ -131,6 +131,7 @@ export function buildLesson(e) {
         prev = cand.length ? pick(r, cand) : prev; play(prev, L, strong ? 94 : 84); } }
     const roots = box.filter(x => x.p % 12 === e.key); play(roots[roots.length > 1 ? 1 : 0] || box[0], S.barQ, 96);
     backing(S, chords.filter(c => c.q < q), feel, r);
+    S.setChords(chords.filter(c => c.q < q && c.q >= S.barQ)); S.lesson = { pcs, root: e.key, what: `${NOTE[e.key]} ${name}` };
     return S.finish();
   }
   if (e.col === 'intervals') {
@@ -151,7 +152,8 @@ export function buildLesson(e) {
     const g = S.track('Lesson Guitar', 27, { tuning: TUN.slice(), scaleMap: map }); let q = S.barQ;
     for (const [x, d] of notes) { for (const y of [].concat(x)) S.note(g, q, d * .95, y.p, 92, { s: y.s, f: y.f }); q += d; }
     const bars = Math.ceil(q / S.barQ) + 1; S.note(g, (bars - 1) * S.barQ, S.barQ, notes[0][0].p ?? notes[0][0][0].p, 90, notes[0][0].s !== undefined ? { s: notes[0][0].s, f: notes[0][0].f } : { s: notes[0][0][0].s, f: notes[0][0][0].f });
-    backing(S, chordsFor(S, e.kind === 'shape' ? 'I' : 'I | IV | V | I', e.key, bars), 'drone', r);
+    const ch = chordsFor(S, e.kind === 'shape' ? 'I' : 'I | IV | V | I', e.key, bars); backing(S, ch, 'drone', r);
+    S.setChords(ch.filter(c => c.bar >= 1)); S.lesson = e.kind === 'shape' ? { pcs: [e.key, (e.key + e.iv[1]) % 12], root: e.key, what: `${e.iv[0]} from ${NOTE[e.key]}` } : { pcs: [0, 2, 4, 5, 7, 9, 11].map(i => (e.key + i) % 12), root: e.key, what: `${NOTE[e.key]} major in ${e.dg[0]}` };
     return S.finish();
   }
   // chords
@@ -175,5 +177,7 @@ export function buildLesson(e) {
   bass(S, bt, [...all, { q, d: S.barQ, chord: all[0].chord, bar: b0 + 8 }], 'root', { r, vel: 80 });
   for (let k = 0; k < 4; k++) S.note(dr, k, .1, 37, 90);
   for (let b = b0; b < b0 + 8; b++) drumBar(S, dr, b, grid, .75); S.note(dr, q, 1, 49, 100);
+  S.chords = [{ t0: S.barQ * S.spq, t1: b0 * S.barQ * S.spq, root: e.key, q: sym, name: `${NOTE[e.key]}${SYM[sym]}` }, ...all.map(c => ({ t0: c.q * S.spq, t1: (c.q + c.d) * S.spq, root: c.chord.root, q: sym, name: `${NOTE[c.chord.root]}${SYM[sym]}` }))];
+  S.lesson = { pcs: ints.map(i => (e.key + i) % 12), root: e.key, what: `${NOTE[e.key]}${SYM[sym]} chord tones` };
   return S.finish();
 }

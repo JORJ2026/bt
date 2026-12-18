@@ -3,7 +3,8 @@ import { STYLES, styleById } from './styles/library.js';
 import { Board, planInstruments, trackId } from './engine.js';
 import { KINDS, KIND_LIST, guessKind } from './instruments.js';
 import { groupFiles, loadEntry, SF2, COLLECTIONS, libraryEntries } from './songs.js';
-import { PRESETS, LivePlayer, partsFor, humanizeSong, loadSf2 } from './audio.js';
+import { PRESETS, LivePlayer, partsFor, humanizeSong, loadSf2, SampleBank } from './audio.js';
+const bank = new SampleBank();
 import { exportMp4, exportSource, canExport, measure } from './export.js';
 import { reelSource } from './reel.js';
 import { fmtTime } from './theory.js';
@@ -103,7 +104,7 @@ async function ensureSong(e) {
   return e.song;
 }
 async function select(k) {
-  stop(); S.cur = k; renderList(); const e = S.entries.get(k);
+  stop(); if (audioEl) { audioEl.removeAttribute('src'); audioEl.load(); audioEl.dataset.f = ''; } S.tv = 0; S.cur = k; renderList(); const e = S.entries.get(k);
   busy('Reading ' + e.name + '…');
   try { await ensureSong(e); } catch (err) { e.error = err.message; busy(); say(err.message, true); renderList(); return; }
   busy(); rebuild(); renderList(); renderSound();
@@ -142,7 +143,7 @@ $('addAudio').onchange = e => { const f = e.target.files[0], en = S.entries.get(
 function renderSound() {
   const e = S.entries.get(S.cur), sel = $('audioSrc'), o = [];
   if (e?.audioFile) o.push(['file', '♪ ' + e.audioFile.name]);
-  o.push(['synth', 'Built-in instruments (from the notes)']); if (S.sf) o.push(['sf', 'SoundFont: ' + S.sfName]); o.push(['none', 'Silent']);
+  o.push(['sampled', 'Sampled instruments (FluidR3 GM, from the notes)']); o.push(['synth', 'Built-in synth (from the notes, offline)']); if (S.sf) o.push(['sf', 'SoundFont: ' + S.sfName]); o.push(['none', 'Silent']);
   sel.innerHTML = o.map(([v, t]) => `<option value="${v}"></option>`).join(''); [...sel.options].forEach((op, i) => op.textContent = o[i][1]);
   sel.value = e?.src && o.some(x => x[0] === e.src) ? e.src : o[0][0]; if (e) e.src = sel.value;
   $('offset').value = e?.offset || 0; $('offv').textContent = (e?.offset || 0) + ' ms';
@@ -155,7 +156,8 @@ async function decodeFile(e) {
   const ac = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 48000, 48000);
   e.audioBuf = await ac.decodeAudioData(await e.audioFile.arrayBuffer()); return e.audioBuf;
 }
-function synthOpts(board) { const parts = partsFor(board); humanizeSong(parts, opts.human / 100, 7); return { parts, preset: opts.preset, sf: S.src === 'sf' ? S.sf : null }; }
+function synthOpts(board, src = S.src) { const parts = partsFor(board); humanizeSong(parts, opts.human / 100, 7); return { parts, preset: opts.preset, sf: src === 'sf' ? S.sf : src === 'sampled' ? { bank } : null }; }
+async function prepareSamples(parts) { const n = await bank.prepare(parts, (d, t) => busy(`Loading sampled instruments… ${d}/${t}`)); busy(); if (!n && parts.some(p => !p.drum)) say('Sampled instruments could not be loaded (offline?) — using the built-in synth.', true); }
 
 // ───────── preview transport
 let clock0 = 0, tv0 = 0, raf = 0, audioStarted = false;
@@ -172,16 +174,16 @@ async function startAudio() {
   const e = S.entries.get(S.cur), b = S.board, st = S.tv - b.intro; audioStarted = true; S.src = e.src;
   if (e.src === 'file') { if (!audioEl) audioEl = new Audio(); if (audioEl.dataset.f !== e.audioFile.name) { if (audioEl.src) URL.revokeObjectURL(audioEl.src); audioEl.src = URL.createObjectURL(e.audioFile); audioEl.dataset.f = e.audioFile.name; }
     audioEl.currentTime = Math.max(0, st + (e.offset || 0) / 1000); try { await audioEl.play(); } catch (err) { say('Press play again to allow sound.', true); } }
-  else if (e.src === 'synth' || e.src === 'sf') live.start(b, synthOpts(b), Math.max(0, st));
+  else if (e.src === 'synth' || e.src === 'sf' || e.src === 'sampled') { const so = synthOpts(b); if (e.src === 'sampled') { const was = S.playing; await prepareSamples(so.parts); if (!S.playing || !was) return; tv0 = S.tv; clock0 = performance.now(); } live.start(b, so, Math.max(0, S.tv - b.intro)); }
 }
-function stopAudio() { audioStarted = false; live.stop(); if (audioEl) audioEl.pause(); }
+function stopAudio() { audioStarted = false; live.stop(); if (audioEl) { audioEl.pause(); } }
 function restartAudio() { stopAudio(); clock0 = performance.now(); tv0 = S.tv; }
 function loop() {
   if (!S.playing) return;
   const b = S.board, e = S.entries.get(S.cur);
   let tv = tv0 + (performance.now() - clock0) / 1000;
   if (audioStarted && e.src === 'file' && audioEl && !audioEl.paused) tv = audioEl.currentTime - (e.offset || 0) / 1000 + b.intro;
-  else if (audioStarted && (e.src === 'synth' || e.src === 'sf')) tv = live.time() + b.intro;
+  else if (audioStarted && (e.src === 'synth' || e.src === 'sf' || e.src === 'sampled') && live.ctx) tv = live.time() + b.intro;
   if (!audioStarted && tv >= b.intro) { S.tv = tv; startAudio(); }
   S.tv = Math.min(tv, b.videoDuration);
   draw();
@@ -229,9 +231,9 @@ async function exportEntry(k, dir) {
   const e = S.entries.get(k); await ensureSong(e);
   const lk = lineupKey(e.song), board = new Board(e.song, S.style, { overrides: overridesFor(e.song), layout: layouts[lk]?.any || {}, intro: +opts.intro, useTab: opts.useTab });
   await ensureFont(S.style.fontFamily);
-  let src = e.src || (e.audioFile ? 'file' : 'synth'); if (src === 'file' && !e.audioFile) src = 'synth';
+  let src = e.src || (e.audioFile ? 'file' : 'sampled'); if (src === 'file' && !e.audioFile) src = 'sampled';
   S.src = src;
-  const audio = src === 'none' ? null : src === 'file' ? { kind: 'file', buffer: await decodeFile(e), offset: (e.offset || 0) / 1000 } : { kind: 'synth', opts: { ...synthOpts(board), sf: src === 'sf' ? S.sf : null } };
+  let audio = null; if (src === 'file') audio = { kind: 'file', buffer: await decodeFile(e), offset: (e.offset || 0) / 1000 }; else if (src !== 'none') { const so = synthOpts(board, src); if (src === 'sampled') await prepareSamples(so.parts); audio = { kind: 'synth', opts: so }; }
   const name = safeName(e.song.title || e.name) + '.mp4';
   let width = +opts.res, fps = +opts.fps;
   if (opts.res === 'auto') { const pl = await planSize(board, audio); width = pl.width; fps = pl.fps; }
@@ -272,7 +274,7 @@ $('exportReel').onclick = async () => {
   const ctrl = new AbortController(); S.exporting = ctrl; $('export').disabled = $('exportAll').disabled = $('exportReel').disabled = true;
   try {
     busy('Preparing the reel…');
-    const src = await reelSource(entries, S.style, { name, loadSong: async e => { await ensureSong(e); return e.song; }, preset: opts.preset, human: opts.human / 100, sf: S.sf, layoutFor: song => layouts[lineupKey(song)]?.any });
+    const src = await reelSource(entries, S.style, { name, loadSong: async e => { await ensureSong(e); return e.song; }, preset: opts.preset, human: opts.human / 100, sf: { bank }, prepare: parts => bank.prepare(parts), layoutFor: song => layouts[lineupKey(song)]?.any });
     busy();
     const width = opts.res === 'auto' ? 1280 : +opts.res, fps = opts.res === 'auto' ? 30 : +opts.fps;
     const blob = await exportSource(src, { width, fps, hasAudio: true, bitrate: Math.round(width * width * 9 / 16 * fps * +opts.quality), signal: ctrl.signal,

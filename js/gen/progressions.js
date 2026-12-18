@@ -208,6 +208,7 @@ export function buildProg(e) {
       comp(S, t.tr, ch, t.kind, o);
     } else if (t.role === 'bass') bass(S, t.tr, all.filter(c => c.sec !== 'intro' || t.kind !== 'walk'), t.kind, { ...o, low: t.opt.low ?? (t.ik === 'cello' ? 36 : 28) });
   }
+  S.setChords(all);
   // drums
   if (st.drums) { const dr = S.track('Drums', 0, { drum: true }), grid = G[st.drums];
     barsList.forEach((b, i) => { if (b.sec === 'intro' && i < 2) return; if (b.sec === 'end') { S.note(dr, i * S.barQ, 1, 49, 110); S.note(dr, i * S.barQ, 1, 36, 110); return; }

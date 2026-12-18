@@ -2,6 +2,7 @@
 import { Pen } from './pen.js';
 import { makeInstrument, guessKind, KINDS } from './instruments.js';
 import { findKey, makeSpeller, fmtTime } from './theory.js';
+import { chordTimeline } from './chords.js';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
@@ -66,7 +67,8 @@ export class Board {
     this.key = song.keySig || findKey(song.tracks); this.sp = makeSpeller(this.key);
     const specs = planInstruments(song, opts.overrides || {});
     this.specs = specs;
-    this.insts = specs.filter(s => !s.hidden).map(s => makeInstrument({ ...s, sp: this.sp, useTab: opts.useTab !== false }));
+    this.insts = specs.filter(s => !s.hidden).map(s => makeInstrument({ ...s, sp: this.sp, useTab: opts.useTab !== false, lesson: song.lesson || null }));
+    this.chords = opts.chords === false ? [] : chordTimeline(song, this.sp);
     this.duration = song.duration;
     this.intro = opts.intro ?? 2.5; this.outro = opts.outro ?? 2;
     style.init();
@@ -88,11 +90,10 @@ export class Board {
     // header: title, artist and key
     const hd = this.style.header, s = this.song;
     rec.group = -1;
-        const meta = [s.subtitle || s.artist, s.subtitle ? '' : this.sp.keyName, s.tempos?.[0] ? Math.round(s.tempos[0].bpm) + ' bpm' : '', s.timeSigs?.[0] ? `${s.timeSigs[0].num}/${s.timeSigs[0].den}` : ''].filter(Boolean).join('  ·  ');
-    const mc = document.createElement('canvas').getContext('2d'); mc.font = `38px ${this.style.font}`; const tw = mc.measureText(s.title || 'Untitled').width;
-    let tsz = 38; if (tw > 1100) tsz = Math.max(22, 38 * 1100 / tw);
-    rec.text(meta, hd.x + Math.min(1300, tw * tsz / 38 + 36), hd.y + 34, { size: 22, a: .6 });
-    rec.text(s.title || 'Untitled', hd.x, hd.y + 36, { size: tsz });
+    const meta = [s.lesson ? 'Lesson: ' + s.lesson.what : '', s.subtitle || s.artist, s.subtitle ? '' : this.sp.keyName, s.tempos?.[0] ? Math.round(s.tempos[0].bpm) + ' bpm' : '', s.timeSigs?.[0] ? `${s.timeSigs[0].num}/${s.timeSigs[0].den}` : ''].filter(Boolean).join('  ·  ');
+    const titleW = this.chords.length ? 930 : 1420;
+    rec.text(s.title || 'Untitled', hd.x, hd.y + 36, { size: 38, maxW: titleW, minSize: 24 });
+    rec.text(meta, hd.x, hd.y + 72, { size: 23, a: .85, maxW: titleW + 60, minSize: 16 });
     rec.line(hd.x, hd.y + hd.h - 2, hd.x + hd.w, hd.y + hd.h - 2, { w: 1.4, a: .35 });
     this.insts.forEach((it, i) => { rec.group = i; it.drawStatic(rec); });
     const ops = rec.ops;
@@ -101,6 +102,16 @@ export class Board {
     const layer = mk(W, Hh);
     this.baked = { scale, W, H: Hh, bg, ops, base, layer };
     return this.baked;
+  }
+  // the chord sounding now (large, in the accent colour) and the next ones
+  chordStrip(pen, t, hd) {
+    const C = this.chords; let i = C.findIndex(c => t < c.t1); if (i < 0) return;
+    const x0 = hd.x + 1000, y = hd.y + 40;
+    pen.text('chords', x0 - 14, y - 2, { size: 19, a: .7, align: 'right' });
+    const cur = C[i], now = t >= cur.t0; let x = x0;
+    for (let k = 0; k < 5 && i + k < C.length; k++) { const c = C[i + k], big = k === 0 && now, sz = big ? 46 : 30;
+      const [txt, z] = pen.fit(c.name, sz, 150, sz * .7); pen.text(txt, x, y + (big ? 6 : 0), { size: z, c: big ? 'accent' : 'ink', a: big ? 1 : .85 - k * .1 });
+      x += (Pen._m.measureText(txt).width || 60) + 30; if (x > hd.x + hd.w - 190) break; }
   }
   // draw video time tv into ctx (canvas of the bake size)
   render(ctx, tv, scale) {
@@ -117,9 +128,10 @@ export class Board {
     lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, B.W, B.H); lc.setTransform(scale, 0, 0, scale, 0, 0);
     const pen = new Pen(lc, this.style.palette, this.style.font, false, this.style.lineW || 1);
     for (const it of this.insts) it.draw(pen, t);
-    // clock and progress line
+    // clock, chord strip and progress line
     const hd = this.style.header, d = this.duration, u = clamp(t / d);
-    pen.text(`${fmtTime(Math.min(t, d))} / ${fmtTime(d)}`, hd.x + hd.w, hd.y + 34, { size: 24, align: 'right', a: .8 });
+    pen.text(`${fmtTime(Math.min(t, d))} / ${fmtTime(d)}`, hd.x + hd.w, hd.y + 36, { size: 24, align: 'right', a: .8 });
+    if (this.chords.length) this.chordStrip(pen, t, hd);
     const sl = this.style.slate, py = sl.y + sl.h - 14;
     pen.line(sl.x + 30, py, sl.x + 30 + (sl.w - 60) * u, py, { w: 2.4, c: 'accent', a: .8, wob: 0 });
     pen.fillCircle(sl.x + 30 + (sl.w - 60) * u, py, 4, { c: 'accent' });

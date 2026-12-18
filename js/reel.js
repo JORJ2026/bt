@@ -47,7 +47,7 @@ export async function reelSource(entries, style, o) {
       const L = new Float32Array(n), R = new Float32Array(n);
       for (const s of segs) {
         const a0 = Math.max(t0, s.start), a1 = Math.min(t0 + n / sr, s.start + s.dur); if (a1 <= a0) continue;
-        if (!s.buf) { const parts = partsFor(s.board); humanizeSong(parts, human, 7); s.buf = await renderSegment(s.board, { parts, preset, sf: o.sf || null }, s.from, s.from + s.dur, sr); }
+        if (!s.buf) { const parts = partsFor(s.board); humanizeSong(parts, human, 7); await o.prepare?.(parts); s.buf = await renderSegment(s.board, { parts, preset, sf: o.sf || null }, s.from, s.from + s.dur, sr); }
         const l = s.buf.getChannelData(0), r = s.buf.getChannelData(1), fade = Math.round(.04 * sr), len = l.length;
         for (let k = Math.round((a0 - t0) * sr); k < Math.round((a1 - t0) * sr) && k < n; k++) { const j = Math.round((t0 - s.start) * sr) + k; if (j < 0 || j >= len) continue;
           const g = Math.min(1, j / fade, (len - j) / fade); L[k] += l[j] * g; R[k] += r[j] * g; }

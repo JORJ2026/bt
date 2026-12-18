@@ -71,7 +71,15 @@ export class Pen {
       ctx.stroke(); ctx.restore();
     });
   }
+  erasePoly(pts) { this._op(1, (ctx, f) => { ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const q of pts.slice(1)) ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.fill(); ctx.restore(); }); }
+  // text shrunk (down to minSize) and then cut with an ellipsis to fit maxW
+  fit(s, size, maxW, minSize, font) { s = String(s); const m = Pen._m ||= document.createElement('canvas').getContext('2d'); let z = size;
+    const w = () => { m.font = `${z}px ${font || this.font}`; return m.measureText(s).width; };
+    while (z > minSize && w() > maxW) z = Math.max(minSize, z * .92);
+    while (s.length > 2 && w() > maxW) s = s.slice(0, -2) + '…';
+    return [s, z]; }
   text(s, x, y, o = {}) {
+    if (o.maxW) { const [t, z] = this.fit(s, o.size ?? 22, o.maxW, o.minSize ?? (o.size ?? 22) * .7, o.font); s = t; o = { ...o, size: z }; }
     const size = o.size ?? 22, font = `${o.weight ?? ''} ${size}px ${o.font ?? this.font}`, color = this.col(o.c, o.a ?? 1);
     const len = String(s).length * size * .5;
     this._op(len, (ctx, f) => {

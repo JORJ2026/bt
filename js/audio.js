@@ -76,8 +76,8 @@ export function buildChain(ctx, presetId = 'real', t0 = 0) {
   if (P.room) { const [size, wet] = P.room, cv = ctx.createConvolver(), wg = ctx.createGain(), dg = ctx.createGain(), sum = ctx.createGain(); cv.buffer = impulse(ctx, size); wg.gain.value = wet / 100 * 1.2; dg.gain.value = 1 - wet / 100 * .5;
     node.connect(dg); node.connect(cv); cv.connect(wg); dg.connect(sum); wg.connect(sum); node = sum; }
   if (P.glue) { const a = P.glue / 100, c = ctx.createDynamicsCompressor(); c.threshold.value = -12 - 14 * a; c.ratio.value = 2 + 2 * a; c.attack.value = .02; c.release.value = .2; c.knee.value = 8; chain(c); chain(shaper(ctx, 10 + 25 * a)); chain(eq(ctx, 'lowshelf', 180, 1.5 * a)); chain(eq(ctx, 'highshelf', 9000, -1.5 * a)); }
-  const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .1; lim.knee.value = 0; chain(lim);
-  const out = ctx.createGain(); out.gain.value = .9; chain(out);
+  const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -8; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .1; lim.knee.value = 0; chain(lim);
+  const out = ctx.createGain(); out.gain.value = .6; chain(out);
   return { input, output: out };
 }
 
@@ -135,6 +135,43 @@ function sf2Note(ctx, dest, sf, prog, bank, key, vel, t, dur, gainMul) {
   }
 }
 
+// ───────── sampled instruments: the FluidR3 General MIDI set (Frank Wen, CC BY 3.0), one recorded sample per key,
+// as packaged by github.com/gleitz/midi-js-soundfonts. Loaded per instrument, only the keys a song uses are decoded.
+const GM = ["acoustic_grand_piano", "bright_acoustic_piano", "electric_grand_piano", "honkytonk_piano", "electric_piano_1", "electric_piano_2", "harpsichord", "clavinet", "celesta", "glockenspiel", "music_box", "vibraphone", "marimba", "xylophone", "tubular_bells", "dulcimer", "drawbar_organ", "percussive_organ", "rock_organ", "church_organ", "reed_organ", "accordion", "harmonica", "tango_accordion", "acoustic_guitar_nylon", "acoustic_guitar_steel", "electric_guitar_jazz", "electric_guitar_clean", "electric_guitar_muted", "overdriven_guitar", "distortion_guitar", "guitar_harmonics", "acoustic_bass", "electric_bass_finger", "electric_bass_pick", "fretless_bass", "slap_bass_1", "slap_bass_2", "synth_bass_1", "synth_bass_2", "violin", "viola", "cello", "contrabass", "tremolo_strings", "pizzicato_strings", "orchestral_harp", "timpani", "string_ensemble_1", "string_ensemble_2", "synth_strings_1", "synth_strings_2", "choir_aahs", "voice_oohs", "synth_choir", "orchestra_hit", "trumpet", "trombone", "tuba", "muted_trumpet", "french_horn", "brass_section", "synth_brass_1", "synth_brass_2", "soprano_sax", "alto_sax", "tenor_sax", "baritone_sax", "oboe", "english_horn", "bassoon", "clarinet", "piccolo", "flute", "recorder", "pan_flute", "blown_bottle", "shakuhachi", "whistle", "ocarina", "lead_1_square", "lead_2_sawtooth", "lead_3_calliope", "lead_4_chiff", "lead_5_charang", "lead_6_voice", "lead_7_fifths", "lead_8_bass__lead", "pad_1_new_age", "pad_2_warm", "pad_3_polysynth", "pad_4_choir", "pad_5_bowed", "pad_6_metallic", "pad_7_halo", "pad_8_sweep", "fx_1_rain", "fx_2_soundtrack", "fx_3_crystal", "fx_4_atmosphere", "fx_5_brightness", "fx_6_goblins", "fx_7_echoes", "fx_8_scifi", "sitar", "banjo", "shamisen", "koto", "kalimba", "bagpipe", "fiddle", "shanai", "tinkle_bell", "agogo", "steel_drums", "woodblock", "taiko_drum", "melodic_tom", "synth_drum", "reverse_cymbal", "guitar_fret_noise", "breath_noise", "seashore", "bird_tweet", "telephone_ring", "helicopter", "applause", "gunshot"];
+const SAMPLE_BASES = ['https://gleitz.github.io/midi-js-soundfonts/FluidR3_GM/', 'https://raw.githubusercontent.com/gleitz/midi-js-soundfonts/gh-pages/FluidR3_GM/'];
+const FL = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+export class SampleBank {
+  constructor() { this.raw = new Map(); this.buf = new Map(); this.failed = new Set(); this.dec = null; }
+  async fetchProgram(prog) {
+    if (this.raw.has(prog)) return this.raw.get(prog); if (this.failed.has(prog)) return null;
+    for (const base of SAMPLE_BASES) { try { const r = await fetch(base + GM[prog] + '-mp3.js'); if (!r.ok) continue; const txt = await r.text(), map = {};
+      for (const m of txt.matchAll(/"([A-G]b?-?\d)":\s*"data:audio\/mpeg;base64,([^"]+)"|"([A-G]b?-?\d)":\s*"data:audio\/mp3;base64,([^"]+)"/g)) map[m[1] || m[3]] = m[2] || m[4];
+      if (Object.keys(map).length) { this.raw.set(prog, map); return map; } } catch {} }
+    this.failed.add(prog); return null;
+  }
+  // parts: [{program, drum, notes}] → decode what is needed; onProgress(done, total)
+  async prepare(parts, onProgress) {
+    const need = new Map(); for (const pt of parts) { if (pt.drum) continue; const s = need.get(pt.program) || new Set(); for (const n of pt.notes) s.add(Math.max(21, Math.min(108, n.p))); need.set(pt.program, s); }
+    let done = 0; const total = need.size;
+    this.dec ||= new OfflineAudioContext(1, 1, 44100);
+    for (const [prog, keys] of need) {
+      const map = await this.fetchProgram(prog);
+      if (map) await Promise.all([...keys].map(async p => { const id = prog + ':' + p; if (this.buf.has(id)) return; const nm = FL[p % 12] + (Math.floor(p / 12) - 1), b64 = map[nm]; if (!b64) return;
+        const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); try { this.buf.set(id, await this.dec.decodeAudioData(bin.buffer)); } catch {} }));
+      onProgress?.(++done, total);
+    }
+    return [...need.keys()].filter(p => this.raw.has(p)).length;
+  }
+  has(prog, p) { return this.buf.has(prog + ':' + Math.max(21, Math.min(108, p))); }
+}
+function sampledNote(ctx, dest, bank, prog, p, vel, t, dur, sustained) {
+  const b = bank.buf.get(prog + ':' + Math.max(21, Math.min(108, p))); if (!b) return false;
+  const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; if (p < 21 || p > 108) src.playbackRate.value = Math.pow(2, (p - Math.max(21, Math.min(108, p))) / 12);
+  const amp = Math.pow(vel / 127, 1.4) * .75, end = t + Math.max(dur, .06), rel = sustained ? .12 : .3;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(amp, t + .004); g.gain.setValueAtTime(amp, end); g.gain.setTargetAtTime(0, end, rel / 3);
+  src.connect(g); g.connect(dest); src.start(t); src.stop(Math.min(t + b.duration, end + rel * 2));
+  return true;
+}
 // ───────── one note on the built-in engine
 function synthNote(ctx, dest, model, p, vel, t, dur, vib) {
   const M = MODELS[model], f = mtof(p), v = Math.pow(vel / 127, 1.2), sus = M.sus, rel = sus < .3 ? .12 : .25;
@@ -184,7 +221,7 @@ export function scheduleParts(ctx, dest, parts, from, to, at, sf) {
     if (!pt._nodes || pt._nodes.ctx !== ctx || pt._nodes.dest !== dest) {           // per part: level, pan, one tone filter, one shared vibrato
       const pan = ctx.createStereoPanner(), g = ctx.createGain(); pan.pan.value = pt.pan; g.gain.value = pt.gain; g.connect(pan); pan.connect(dest);
       let input = g, vib = null; const M = MODELS[pt.model];
-      if (!pt.drum && !sf && M) {
+      if (!pt.drum && !sf && M) {   // tone shaping only for the built-in synth
         if (!M.lpEnv) { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = M.lp; lp.Q.value = .5; lp.connect(input); input = lp; }
         if (M.drive) { const ws = shaper(ctx, M.drive * 60), pre = ctx.createGain(); pre.gain.value = 2.2; pre.connect(ws); ws.connect(input); input = pre; }
         if (M.vib) { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 5.3; lg.gain.value = M.vib * 1731 * .6; l.connect(lg); l.start(); vib = lg; }
@@ -194,7 +231,8 @@ export function scheduleParts(ctx, dest, parts, from, to, at, sf) {
     const { input, vib } = pt._nodes;
     for (const n of pt.notes) { const s = n.hs ?? n.t0; if (s < from || s >= to) continue; const tt = at + s; if (tt < ctx.currentTime - .01) continue;
       const vel = n.hv ?? n.v, dur = n.hd ?? (n.t1 - n.t0), when = Math.max(tt, ctx.currentTime);
-      if (sf) sf2Note(ctx, input, sf, pt.drum ? 0 : pt.program, pt.drum ? 128 : 0, n.p, vel, when, dur, pt.drum ? 1.4 : 1.1);
+      if (sf && sf.bank) { if (pt.drum) drumNote(ctx, input, n.p, vel, when); else if (!sampledNote(ctx, input, sf.bank, pt.program, n.p, vel, when, dur, ['strings', 'pad', 'organ', 'brass', 'reed', 'flute', 'voice'].includes(pt.model))) synthNote(ctx, input, pt.model, n.p, vel, when, dur, vib); }
+      else if (sf) sf2Note(ctx, input, sf, pt.drum ? 0 : pt.program, pt.drum ? 128 : 0, n.p, vel, when, dur, pt.drum ? 1.4 : 1.1);
       else if (pt.drum) drumNote(ctx, input, n.p, vel, when);
       else synthNote(ctx, input, pt.model, n.p, vel, when, dur, vib); }
   }
@@ -220,12 +258,12 @@ export async function renderSegment(board, opts, from, to, sr = 48000) {
 export class LivePlayer {
   constructor() { this.ctx = null; this.timer = null; }
   start(board, opts, songTime) {
-    this.stop(); const ctx = this.ctx || (this.ctx = new AudioContext({ latencyHint: 'playback' })); ctx.resume();
+    this.stop(); if (this.ctx) { try { this.ctx.close(); } catch {} } const ctx = this.ctx = new AudioContext({ latencyHint: 'playback' }); ctx.resume();
     const chain = buildChain(ctx, opts.preset, ctx.currentTime); chain.output.connect(ctx.destination); this.chain = chain;
     const at = ctx.currentTime + .15 - songTime; this.at = at; let done = songTime;
     const tick = () => { const now = ctx.currentTime - at, until = now + .6; if (until > done) { scheduleParts(ctx, chain.input, opts.parts, done, until, at, opts.sf); done = until; } };
     tick(); this.timer = setInterval(tick, 120);
   }
   time() { return this.ctx ? this.ctx.currentTime - this.at : 0; }
-  stop() { if (this.timer) clearInterval(this.timer); this.timer = null; if (this.chain) { try { this.chain.output.disconnect(); } catch {} this.chain = null; } }
+  stop() { if (this.timer) clearInterval(this.timer); this.timer = null; if (this.chain) { try { this.chain.output.disconnect(); } catch {} this.chain = null; } if (this.ctx) { try { this.ctx.close(); } catch {} this.ctx = null; } }
 }

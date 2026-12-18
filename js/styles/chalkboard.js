@@ -82,8 +82,8 @@ export const chalkboard = {
   palette: { ink: C([.95, .94, .90]), accent: C([1.0, .56, .26]), second: C([.98, .87, .45]), blue: C([.45, .72, .99]), red: C([.98, .40, .36]), green: C([.55, .85, .52]) },
   // where instruments may go (1920×1080 units): the slate, inside the frame
   slate: { x: 64, y: 40, w: 1792, h: 922 },
-  area: { x: 96, y: 112, w: 1728, h: 816 },
-  header: { x: 96, y: 52, w: 1728, h: 56 },
+  area: { x: 96, y: 146, w: 1728, h: 784 },
+  header: { x: 96, y: 52, w: 1728, h: 84 },
   _tooth: null, _toothFill: null,
   init() { if (!this._tooth) { this._tooth = toothTile(.42); this._toothFill = toothTile(.55); } },
   background(ctx) {

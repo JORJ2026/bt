@@ -106,18 +106,19 @@ class Inst {
   get aspect() { return 5; }
   get mono() { return false; }
   layout(r) {
-    this.r = r; const lh = clamp(r.h * .1, 14, 24); this.lh = lh;
+    this.r = r; const lh = clamp(r.h * .11, 18, 27); this.lh = lh;
     this.in = { x: r.x, y: r.y + lh * 1.35, w: r.w, h: r.h - lh * 1.35 };
     this.geom(this.in);
   }
   geom() {}
   title(pen) {
     const { r, lh } = this, name = this.name;
-    pen.text(name, r.x, r.y + lh, { size: lh });
-    pen.text(this.subtitle(), r.x + nameW(name, lh) + lh * .7, r.y + lh, { size: lh * .72, a: .55 });
+    const [nm, z] = pen.fit(name, lh, r.w * .5, lh * .7); pen.text(nm, r.x, r.y + lh, { size: z });
+    const nw = (Pen_m(pen).measureText(nm).width || nameW(nm, z)) + lh * .7;
+    if (r.w - nw > 80) pen.text(this.subtitle(), r.x + nw, r.y + lh, { size: lh * .74, a: .82, maxW: r.w - nw - (this.mono ? 170 : 0), minSize: 13 });
   }
   subtitle() { return this.label; }
-  drawStatic(pen) { this.title(pen); this.body(pen); }
+  drawStatic(pen) { this.title(pen); this.body(pen); if (this.lesson && this.lessonMark) this.lessonMark(pen, new Set(this.lesson.pcs), this.lesson.root); }
   body() {}
   draw(pen, t) { const act = this.lookup(t); this.play(pen, t, act); if (this.mono && act.length) this.noteTag(pen, act); }
   play() {}
@@ -125,10 +126,11 @@ class Inst {
   noteTag(pen, act) {
     const n = act.reduce((a, b) => b.p > a.p ? b : a), { r, lh } = this;
     const txt = this.sp(n.p).name + (this.tag ? '  ' + this.tag(n) : '');
-    pen.text(txt, r.x + r.w, r.y + lh, { size: lh * .95, align: 'right', c: this.color(n) });
+    pen.text(txt, r.x + r.w, r.y + lh, { size: lh, align: 'right', c: this.color(n) });
   }
 }
 const nameW = (s, size) => s.length * size * .43 + 4;
+const Pen_m = pen => (pen.constructor._m ||= document.createElement('canvas').getContext('2d'));
 
 // ───────────────────────────── keyboards
 const isBlack = p => [1, 3, 6, 8, 10].includes(((p % 12) + 12) % 12);
@@ -181,7 +183,7 @@ class Keyboard extends Inst {
       if (inv) pen.rect(x, ky, this.bw, this.bh, { w: 1.4 }); else pen.fillRect(x, ky, this.bw, this.bh, { a: .62 });
     }
     // C labels
-    for (const p of this.whites) if (p % 12 === 0) pen.text('C' + (p / 12 - 1), this.keyX(p) + kw / 2, ky + kh - 4, { size: clamp(kw * .45, 7, 13), align: 'center', a: p === 60 ? .9 : .4 });
+    for (const p of this.whites) if (p % 12 === 0) pen.text('C' + (p / 12 - 1), this.keyX(p) + kw / 2, ky + kh - 4, { size: clamp(kw * .55, 10, 15), align: 'center', a: p === 60 ? 1 : .65 });
   }
   play(pen, t, act) {
     const inv = this.opts.look === 'harpsichord';
@@ -192,6 +194,11 @@ class Keyboard extends Inst {
     }
   }
 }
+Keyboard.prototype.lessonMark = function (pen, pcs, root) {
+  for (let p = this.lo; p <= this.hi; p++) { const pc = ((p % 12) + 12) % 12; if (!pcs.has(pc)) continue;
+    const x = isBlack(p) ? this.keyX(p) : this.keyX(p) + this.kw / 2, y = isBlack(p) ? this.ky + this.bh - this.bw * .7 : this.ky + this.kh - this.kw * 1.4, rr = clamp(this.kw * .22, 1.5, 6);
+    pen.fillCircle(x, y, rr, { c: 'second', a: .9 }); if (pc === root) pen.circle(x, y, rr * 1.9, { w: 1.3, c: 'second', a: .9 }); }
+};
 class Mallets extends Inst {        // glockenspiel / vibraphone / marimba bars: naturals below, accidentals above
   prepare() { let lo = 127, hi = 0; for (const n of this.notes) { lo = Math.min(lo, n.p); hi = Math.max(hi, n.p); } lo = Math.floor(lo / 12) * 12; hi = Math.ceil((hi + 1) / 12) * 12; this.lo = lo; this.hi = hi;
     this.whites = []; for (let p = lo; p <= hi; p++) if (!isBlack(p)) this.whites.push(p); this.minDur = .25; }
@@ -288,6 +295,7 @@ class Fretted extends Inst {
     if (k === 'classical' || k === 'acoustic' || k === 'guitarron' || k === 'ukulele') pen.rect(bridgeX - H * .05, cy - neckH * .7, H * .12, neckH * 1.4, { w: 1.4, a: .6 });
     // neck and headstock
     const ne = this.neckEnd, top = x => this.sy(0, x) - (this.sy(1, x) - this.sy(0, x)) * .55, bot = x => this.sy(n - 1, x) + (this.sy(1, x) - this.sy(0, x)) * .55;
+    { const xa = Math.min(bx0, ne) - 4; pen.erasePoly([[xa, top(xa) - 3], [ne + 2, top(ne) - 3], [ne + 2, bot(ne) + 3], [xa, bot(xa) + 3]]); }
     pen.line(xn, top(xn), ne, top(ne), { w: 1.8 }); pen.line(xn, bot(xn), ne, bot(ne), { w: 1.8 }); pen.line(ne, top(ne), ne, bot(ne), { w: 1.4 });
     const hx = x0 + this.head * .05;
     pen.poly([[xn, top(xn)], [hx, top(xn) - neckH * .12], [hx, bot(xn) + neckH * .12], [xn, bot(xn)]], { w: 1.8 });
@@ -299,7 +307,7 @@ class Fretted extends Inst {
     for (const f of [3, 5, 7, 9, 12, 15, 17, 19, 21, 24]) if (f <= F) {
       const x = (fx(f - 1) + fx(f)) / 2, d = Math.min(3, (fx(f) - fx(f - 1)) * .14);
       if (f % 12 === 0) { pen.fillCircle(x, lerp(cy, top(x), .45), d, { a: .5 }); pen.fillCircle(x, lerp(cy, bot(x), .45), d, { a: .5 }); } else pen.fillCircle(x, cy, d, { a: .5 });
-      pen.text(String(f), x, bot(x) + Math.min(14, this.H * .12), { size: clamp(this.H * .085, 8, 13), align: 'center', a: .45 });
+      pen.text(String(f), x, bot(x) + Math.min(17, this.H * .14), { size: clamp(this.H * .1, 11, 16), align: 'center', a: .7 });
     }
     // lesson map: every position of the scale / chord shape, roots ringed twice
     const map = this.tracks[0].track.scaleMap;
@@ -331,6 +339,13 @@ class Fretted extends Inst {
   }
 }
 
+Fretted.prototype.lessonMark = function (pen, pcs, root) {
+  if (this.tracks[0].track.scaleMap) return;
+  const n = this.tuning.length, gap = Math.abs(this.sy(1, this.xn) - this.sy(0, this.xn)) || 6, rr = clamp(gap * .2, 1.4, 4);
+  for (let s = 0; s < n; s++) for (let f = 0; f <= this.frets; f++) { const p = this.tuning[s] + f, pc = p % 12; if (!pcs.has(pc)) continue;
+    const x = f > 0 ? lerp(this.fx(f - 1), this.fx(f), .62) : this.xn - 7, y = this.sy(s, x);
+    pen.circle(x, y, rr, { w: 1, c: 'second', a: .75, wob: 0 }); if (pc === root) pen.circle(x, y, rr * 1.8, { w: 1, c: 'second', a: .75, wob: 0 }); }
+};
 // ───────────────────────────── bowed strings
 class Bowed extends Inst {
   prepare() { this.tuning = this.opts.tuning.slice(); assignStrings(this.notes, this.tuning, { maxFret: 26, stretch: 5, openCost: .15, highCost: .06, home: 3 }); this.minDur = .1;
@@ -406,6 +421,12 @@ class Bowed extends Inst {
   }
   tag(n) { return n.f > 0 ? `${['IV', 'III', 'II', 'I'][3 - n.s]} string` : 'open'; }
 }
+Bowed.prototype.lessonMark = function (pen, pcs, root) {
+  const gap = Math.abs(this.sy(1, this.fbEnd) - this.sy(0, this.fbEnd)), rr = clamp(gap * .25, 1.4, 4);
+  for (let s = 0; s < 4; s++) for (let f = 0; f <= 14; f++) { const pc = (this.tuning[s] + f) % 12; if (!pcs.has(pc)) continue;
+    const x = f > 0 ? this.fx(f) - (this.fx(f) - this.fx(f - 1)) * .25 : this.xn - 6, y = this.sy(s, x);
+    pen.circle(x, y, rr, { w: 1, c: 'second', a: .75, wob: 0 }); if (pc === root) pen.circle(x, y, rr * 1.8, { w: 1, c: 'second', a: .75, wob: 0 }); }
+};
 class Section extends Inst {          // string section: four instruments, voices handed out top to bottom
   prepare() {
     const defs = [['Violin I', STD.violin, 'violin', 55], ['Violin II', STD.violin, 'violin', 55], ['Viola', STD.viola, 'violin', 48], ['Cello', STD.cello, 'cello', 36]];
@@ -696,9 +717,11 @@ class Staff extends Inst {
   }
 }
 
+Mallets.prototype.lessonMark = function (pen, pcs, root) { for (let p = this.lo; p <= this.hi; p++) if (pcs.has(p % 12)) { const [x, y, w, h] = this.bar(p); pen.fillCircle(x + w / 2, y + h - w * .5, w * .18, { c: 'second' }); if (p % 12 === root) pen.circle(x + w / 2, y + h - w * .5, w * .34, { w: 1.2, c: 'second' }); } };
+Bandoneon.prototype.lessonMark = function (pen, pcs, root) { for (let p = this.lo; p < this.lo + this.cols * 3; p++) if (pcs.has(p % 12)) { const [x, y, r] = this.btn(p); pen.circle(x, y, r * (p % 12 === root ? 1.5 : 1.25), { w: 1.2, c: 'second' }); } };
 const CLS = { Keyboard, Mallets, Fretted, Bowed, Section, Harp, Drums, Trumpet, Horn, Trombone, Flute, Sax, Harmonica, Bandoneon, Staff };
-export function makeInstrument({ id, kind, name, tracks, sp, useTab }) {
+export function makeInstrument({ id, kind, name, tracks, sp, useTab, lesson }) {
   const k = KINDS[kind] || KINDS.staff;
-  return new CLS[k.cls]({ id, kind, name, label: k.label, tracks, sp, opts: { ...k.o }, useTab });
+  return new CLS[k.cls]({ id, kind, name, label: k.label, tracks, sp, opts: { ...k.o }, useTab, lesson });
 }
 export const SIZE_PRIORITY = { Drums: 9, Harp: 7, Horn: 6, Trumpet: 5, Bandoneon: 6, Trombone: 5 };

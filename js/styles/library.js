@@ -54,7 +54,7 @@ function makeStyle(d) {
   return {
     id: d.id, name: d.name, cat: d.cat, credit: `${d.name} look after Lemo-Opuscar’s “${d.name}” style (palette and medium).`,
     font: `"${d.font}", ${d.fallback || 'sans-serif'}`, fontFamily: d.font, lineW: d.w || 1, musicFont: '"Noto Music", serif', palette: P, dark,
-    slate, area: { x: 96, y: 112, w: 1728, h: 816 }, header: { x: 96, y: 52, w: 1728, h: 56 },
+    slate, area: { x: 96, y: 146, w: 1728, h: 784 }, header: { x: 96, y: 52, w: 1728, h: 84 },
     init() {},
     background(ctx) {
       const s = slate, C = [...g.c, ...(g.c2 ? [g.c2] : [])].map(hex);

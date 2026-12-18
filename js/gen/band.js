@@ -28,15 +28,16 @@ export function powerChord(c) { const rE = ((c.root - 40) % 12 + 12) % 12, rA = 
 // ───────── song builder
 export class Song {
   constructor({ title, artist, bpm, num = 4, den = 4, tonic, minor, subtitle }) {
-    Object.assign(this, { title, artist, bpm, num, den, tonic, minor, subtitle }); this.spq = 60 / bpm; this.barQ = num * 4 / den; this.tracks = []; this.swing = 0;
+    Object.assign(this, { title, artist, bpm, num, den, tonic, minor, subtitle }); this.spq = 60 / bpm; this.barQ = num * 4 / den; this.tracks = []; this.swing = 0; this.chords = []; this.lesson = null;
   }
   track(name, program, o = {}) { const t = { name, program, channel: o.drum ? 9 : this.tracks.filter(x => !x.isDrum).length, isDrum: !!o.drum, notes: [], tuning: o.tuning || null, scaleMap: o.scaleMap || null, backing: !!o.backing }; this.tracks.push(t); return t; }
   sw(q) { if (!this.swing) return q; const b = Math.floor(q + 1e-6), f = q - b; return Math.abs(f - .5) < 1e-3 ? b + .5 + this.swing : q; }
   note(t, q, d, p, v = 90, extra) { if (p < 0 || p > 127) return; const q0 = this.sw(q), q1 = this.sw(q + d) - (d > .25 ? .02 : 0); const n = { t0: q0 * this.spq, t1: Math.max(q0 + .05, q1) * this.spq, p, v: Math.max(1, Math.min(127, Math.round(v))), q: q0 }; if (extra) Object.assign(n, extra); t.notes.push(n); return n; }
+  setChords(list) { this.chords = list.map(c => ({ t0: c.q * this.spq, t1: (c.q + c.d) * this.spq, root: c.chord.root, q: c.chord.q, bass: c.chord.bass })); }
   finish() {
     let dur = 0; for (const t of this.tracks) { t.notes.sort((a, b) => a.t0 - b.t0 || a.p - b.p); for (const n of t.notes) dur = Math.max(dur, n.t1); }
     return { title: this.title, artist: this.artist || '', subtitle: this.subtitle || '', source: 'library', sourceNote: 'Built-in library', duration: dur, tempos: [{ t: 0, bpm: this.bpm }], timeSigs: [{ t: 0, num: this.num, den: this.den }],
-      tracks: this.tracks.filter(t => t.notes.length), keySig: { tonic: this.tonic % 12, minor: !!this.minor, fromFile: true }, qToSec: q => q * this.spq };
+      tracks: this.tracks.filter(t => t.notes.length), chords: this.chords, lesson: this.lesson, keySig: { tonic: this.tonic % 12, minor: !!this.minor, fromFile: true }, qToSec: q => q * this.spq };
   }
 }
 
