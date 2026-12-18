@@ -5,7 +5,7 @@ const TAU = Math.PI * 2;
 const hsh = (a, b = 0) => { const n = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return n - Math.floor(n); };
 
 export class Pen {
-  constructor(ctx, palette, font, record = false, wmul = 1) { this.ctx = ctx; this.pal = palette; this.font = font; this.ops = record ? [] : null; this.group = 0; this.wm = wmul; }
+  constructor(ctx, palette, font, record = false, wmul = 1, clean = false) { this.ctx = ctx; this.pal = palette; this.font = font; this.ops = record ? [] : null; this.group = 0; this.wm = wmul; this.clean = clean; }
   col(c, a = 1) {
     if (typeof c === 'string' && (c.startsWith('rgb') || c.startsWith('#'))) return c;
     const p = this.pal[c || 'ink'] || this.pal.ink; return `rgba(${p[0]},${p[1]},${p[2]},${a})`;
@@ -14,7 +14,7 @@ export class Pen {
   // polyline with wobble; f = fraction drawn (intro)
   poly(pts, o = {}) {
     if (pts.length < 2) return;
-    const w = (o.w ?? 2.4) * this.wm, wob = o.wob ?? .7, close = !!o.close;
+    const w = (o.w ?? 2.4) * this.wm, wob = this.clean ? 0 : (o.wob ?? .7), close = !!o.close;
     let P = pts.map(p => p.slice());
     if (close) P.push(P[0].slice());
     // subdivide long segments and wobble along the normal

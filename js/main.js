@@ -292,4 +292,11 @@ $('cancel').onclick = () => S.exporting?.abort();
 document.fonts.addEventListener?.('loadingdone', () => { if (S.board) { S.board.baked = null; draw(); } });
 // ───────── start
 (async () => { await ensureFont(S.style.fontFamily); await document.fonts.ready; sizeCanvas(); drawIdle(); renderSound(); })();
+// ───────── reset everything: settings, layouts, look, imported songs
+$('resetAll').onclick = () => {
+  if (!confirm('Reset everything? This removes imported songs and recordings from the list and restores all settings, layouts and the look to their defaults.')) return;
+  try { stop(); } catch {}
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('chalkband:')) localStorage.removeItem(k); } catch {}
+  location.reload();
+};
 window.__app = { S, addFiles, select, exportEntry, runExport, opts, visibleKeys, renderList };

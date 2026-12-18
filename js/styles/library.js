@@ -53,7 +53,7 @@ function makeStyle(d) {
   const slate = { x: inset ? 64 : 0, y: inset ? 40 : 0, w: inset ? 1792 : 1920, h: inset ? 922 : 1080 };
   return {
     id: d.id, name: d.name, cat: d.cat, credit: `${d.name} look after Lemo-Opuscar’s “${d.name}” style (palette and medium).`,
-    font: `"${d.font}", ${d.fallback || 'sans-serif'}`, fontFamily: d.font, lineW: d.w || 1, musicFont: '"Noto Music", serif', palette: P, dark,
+    font: `"${d.font}", ${d.fallback || 'sans-serif'}`, fontFamily: d.font, lineW: d.w || 1, clean: !!d.clean, musicFont: '"Noto Music", serif', palette: P, dark,
     slate, area: { x: 96, y: 146, w: 1728, h: 784 }, header: { x: 96, y: 52, w: 1728, h: 84 },
     init() {},
     background(ctx) {
@@ -89,7 +89,8 @@ function makeStyle(d) {
       const mask = kind => { lc.save(); lc.setTransform(k, 0, 0, k, 0, 0); lc.globalCompositeOperation = 'destination-in'; lc.fillStyle = lc.createPattern(tile(kind), 'repeat'); lc.fillRect(0, 0, 1920, 1080); lc.restore(); };
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
       const blend = !dark && d.multiply !== false ? 'multiply' : 'source-over';
-      if (med === 'pen') { ctx.globalCompositeOperation = blend; ctx.drawImage(layer, 0, 0); }
+      if (med === 'clean') { const sh = shadowOf(layer); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = dark ? .45 : .16; ctx.drawImage(sh, 0, 3 * k, layer.width, layer.height); ctx.globalAlpha = 1; ctx.drawImage(layer, 0, 0); }
+      else if (med === 'pen') { ctx.globalCompositeOperation = blend; ctx.drawImage(layer, 0, 0); }
       else if (['pencil', 'crayon', 'paper', 'halftone', 'engrave', 'stipple', 'woodgrain'].includes(med)) { mask(med); ctx.globalCompositeOperation = blend; ctx.drawImage(layer, 0, 0); }
       else if (med === 'brush') { ctx.globalCompositeOperation = blend; ctx.globalAlpha = .5; ctx.drawImage(soft(layer, 4), 0, 0, layer.width, layer.height); ctx.globalAlpha = .9; ctx.drawImage(layer, 0, 0); }
       else if (med === 'marker') { ctx.globalCompositeOperation = blend; ctx.globalAlpha = .88; ctx.drawImage(layer, 0, 0); ctx.globalAlpha = .25; ctx.drawImage(soft(layer, 2), 0, 0, layer.width, layer.height); }
@@ -127,6 +128,13 @@ function makeStyle(d) {
 const L = (id, name, cat, g, ink, acc, sec, font, med, x = {}) => ({ id, name, cat, g, ink, acc, sec, font, med, ...x });
 const SANS = 'Inter', TIGHT = 'Inter Tight', HAND = 'Patrick Hand', MONO = 'IBM Plex Mono';
 const DEFS = [
+  // Polished: clean vector look, no hand wobble, no grain, no chalkboard
+  L('polished-midnight', 'Polished — Midnight', 'Polished (not hand-drawn)', { c: ['#151a24', '#0b0e14'], kind: 'gradient', grain: 0 }, '#e9edf3', '#4cc2ff', '#9aa6b8', SANS, 'clean', { clean: true, w: 1 }),
+  L('polished-light', 'Polished — Light', 'Polished (not hand-drawn)', { c: ['#ffffff', '#eef1f5'], kind: 'gradient', grain: 0, wall: '#e6e9ee' }, '#1f2733', '#2f6fe4', '#6b7686', SANS, 'clean', { clean: true, w: 1 }),
+  L('polished-graphite', 'Polished — Graphite', 'Polished (not hand-drawn)', { c: ['#2a2d33', '#16181c'], kind: 'radial', grain: 0 }, '#f1f1f1', '#ff8a3d', '#a3a7ae', SANS, 'clean', { clean: true, w: 1 }),
+  L('polished-studio', 'Polished — Studio Gold', 'Polished (not hand-drawn)', { c: ['#0e0e10', '#050506'], kind: 'gradient', grain: 0 }, '#f5f1e8', '#e8b84a', '#a59f93', SANS, 'clean', { clean: true, w: 1 }),
+  L('polished-ocean', 'Polished — Ocean', 'Polished (not hand-drawn)', { c: ['#0f3a52', '#0a2233'], kind: 'gradient', grain: 0 }, '#eaf6fb', '#5fe0c3', '#9cc3d3', SANS, 'clean', { clean: true, w: 1 }),
+  L('polished-paper', 'Polished — Soft Paper', 'Polished (not hand-drawn)', { c: ['#faf7f2', '#f1ece3'], kind: 'gradient', grain: 0, wall: '#ece6dc' }, '#2b2a28', '#d0532f', '#7d776d', SANS, 'clean', { clean: true, w: 1 }),
   // Edit & Documentary
   L('caption-news', 'Caption News', 'Edit & Documentary', { c: ['#111214'] }, '#f2f2f0', '#ffcc00', '#9aa0a6', 'Oswald', 'pen', { post: 'vignette' }),
   L('newsreel', '1920s Newsreel', 'Edit & Documentary', { c: ['#2b2824', '#1a1815'], kind: 'radial', vignette: .55, frame: 'letterbox' }, '#f3eee4', '#e8d9a8', '#d6cfc0', 'Limelight', 'pen', { post: 'film' }),

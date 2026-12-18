@@ -94,7 +94,7 @@ export class Board {
     if (this.baked && this.baked.scale === scale) return this.baked;
     const W = Math.round(1920 * scale), Hh = Math.round(1080 * scale);
     const bg = mk(W, Hh), bc = bg.getContext('2d'); bc.setTransform(scale, 0, 0, scale, 0, 0); this.style.background(bc);
-    const rec = new Pen(null, this.style.palette, this.style.font, true, this.style.lineW || 1);
+    const rec = new Pen(null, this.style.palette, this.style.font, true, this.style.lineW || 1, !!this.style.clean);
     // header: title, artist and key
     const hd = this.style.header, s = this.song;
     rec.group = -1;
@@ -134,7 +134,7 @@ export class Board {
     }
     ctx.drawImage(B.base, 0, 0);
     lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, B.W, B.H); lc.setTransform(scale, 0, 0, scale, 0, 0);
-    const pen = new Pen(lc, this.style.palette, this.style.font, false, this.style.lineW || 1);
+    const pen = new Pen(lc, this.style.palette, this.style.font, false, this.style.lineW || 1, !!this.style.clean);
     for (const it of this.insts) it.draw(pen, t);
     // clock, chord strip and progress line
     const hd = this.style.header, d = this.duration, u = clamp(t / d);

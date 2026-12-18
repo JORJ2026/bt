@@ -22,7 +22,7 @@ export async function reelSource(entries, style, o) {
     if (!bg || bgScale !== scale) { bg = mk(Math.round(1920 * scale), Math.round(1080 * scale)); const b = bg.getContext('2d'); b.setTransform(scale, 0, 0, scale, 0, 0); style.init(); style.background(b); bgScale = scale; layer.c = mk(bg.width, bg.height); }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0);
     const lc = layer.c.getContext('2d'); lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, layer.c.width, layer.c.height); lc.setTransform(scale, 0, 0, scale, 0, 0);
-    const pen = new Pen(lc, style.palette, style.font, false, style.lineW || 1); draw(pen, lc); style.finish(layer.c, ctx, scale, tv);
+    const pen = new Pen(lc, style.palette, style.font, false, style.lineW || 1, !!style.clean); draw(pen, lc); style.finish(layer.c, ctx, scale, tv);
   };
   return {
     duration: total,
