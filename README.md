@@ -4,7 +4,7 @@ A web app that turns MIDI and Guitar Pro files into videos where **every track i
 
 Everything runs in the browser. Nothing is uploaded anywhere.
 
-## Built-in library: 4,096 songs and lessons
+## Built-in library: 4,596 songs and lessons
 
 Pick a collection under **Built-in library** and press **Add**. Each item is generated in the browser from its number (the same song every time), so the site stays small.
 
@@ -14,6 +14,7 @@ Pick a collection under **Built-in library** and press **Add**. Each item is gen
 | Blues progressions | 12-bar, quick change, ii–V turnaround, minor, 8-bar, 16-bar, jazz blues, stop-time | Chicago and Texas shuffle, slow 12/8, boogie-woogie, jump, Delta acoustic, funk, blues rock, rumba blues, jazz blues |
 | Bluegrass progressions | I–IV–V breakdown, salty-dog changes, fiddle-tune A part, gospel, minor mountain, two-chord old-time | breakdown, fiddle tune, waltz, gospel, newgrass, flatpicking — banjo rolls, mandolin chop, boom-chuck guitar, fiddle |
 | Jazz progressions | ii–V–I major and minor, I–vi–ii–V, iii–vi–ii–V, cycle of fourths, rhythm changes A and bridge, tritone sub, backdoor, Dorian vamp, minor swing | medium swing, bebop, ballad, bossa nova, jazz waltz, gypsy jazz, organ trio, fusion, Latin jazz |
+| Rock, Pop, Funk & soul, Reggae & ska, Latin, Country, Gospel, Celtic & folk, Film & cinematic, Classical & baroque (50 each) | Common progressions of each style (I–V–vi–IV, Mixolydian I–bVII–IV, one-chord funk, ska I–V, montuno, train beat, canon…) | 41 band styles |
 | Christmas carols (96) | 12 public-domain carols written out note by note (Jingle Bells, Silent Night, Joy to the World, We Wish You a Merry Christmas, Deck the Halls, Hark! The Herald Angels Sing, Good King Wenceslas, We Three Kings, What Child Is This, Auld Lang Syne, Carol of the Bells, O Come All Ye Faithful), harmonised automatically | 8 arrangements each: solo piano, music box, choir & organ, pop ballad, swing, bossa, bluegrass, rock (waltz-time carols: jazz waltz, bluegrass waltz, baroque, mariachi, sevillanas) |
 | Melodic patterns through scales | 12 patterns (groups of 3 and 4, thirds, fourths, triads, sevenths, 1-3-2-4…) | 14 scales × 3 positions, up and down the box |
 | Guitar scale lessons | 14 scales (pentatonics, blues, the modes, harmonic/melodic minor, Phrygian dominant…) | 12 keys × 3 positions (root on the 6th, 5th, 4th string). Up and down the box, groups of three, then 8 bars of phrases over a backing band |
@@ -62,6 +63,8 @@ MP4 export needs WebCodecs: current **Chrome, Edge, Opera** (desktop) and **Safa
 | Harmonica | 10-hole diatonic, Richter | harp key chosen to fit the part; blow/draw and bends |
 | Bandoneon / accordion | chromatic C-system buttons | button per pitch, breathing bellows |
 | Score | choir, voices and anything else | scrolling grand staff with correctly spelled notes |
+
+**Version 2.0** — 118 upgrades, 10 new song categories, a Board panel that configures everything on the board, and easier-to-read text. See [UPGRADES.md](UPGRADES.md).
 
 ## Looks
 

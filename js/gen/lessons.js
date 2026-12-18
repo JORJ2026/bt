@@ -144,7 +144,7 @@ export function buildLesson(e) {
         const strong = Math.abs(q % 1) < 1e-6, cand = box.filter(x => Math.abs(x.p - prev.p) <= (strong ? 5 : 3) && (!strong || tones.includes(x.p % 12)));
         prev = cand.length ? pick(r, cand) : prev; play(prev, L, strong ? 94 : 84); } }
     const roots = box.filter(x => x.p % 12 === e.key); play(roots[roots.length > 1 ? 1 : 0] || box[0], S.barQ, 96);
-    S.yourTurn = [q * S.spq, (q + 4 * S.barQ) * S.spq]; q += 4 * S.barQ;          // your turn: four bars of backing to play along
+    S.yourTurn = [q * S.spq, (q + 4 * S.barQ) * S.spq]; S.sections = [{ t: S.barQ * S.spq, name: 'Pattern' }, { t: S.yourTurn[0], name: 'Your turn' }]; q += 4 * S.barQ;          // your turn: four bars of backing to play along
     const all = chordsFor(S, prog, e.key, Math.ceil(q / S.barQ) + 1, 0);
     backing(S, all.filter(c => c.q < q), feel, r); chords.length = 0; chords.push(...all);
     S.setChords(chords.filter(c => c.q < q && c.q >= S.barQ)); S.lesson = { pcs, root: e.key, what: e.col === 'patterns' ? `${e.pt[0]} in ${NOTE[e.key]} ${name}` : `${NOTE[e.key]} ${name}`, yourTurn: S.yourTurn, ints };

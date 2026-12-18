@@ -107,21 +107,22 @@ class Inst {
   get aspect() { return 5; }
   get mono() { return false; }
   layout(r) {
-    this.r = r; const lh = clamp(r.h * .11, 18, 27); this.lh = lh;
+    this.r = r; const lh = clamp(r.h * .13, 22, 31); this.lh = lh;
     this.in = { x: r.x, y: r.y + lh * 1.35, w: r.w, h: r.h - lh * 1.35 };
     this.geom(this.in);
   }
   geom() {}
   title(pen) {
-    const { r, lh } = this, name = this.name;
-    const [nm, z] = pen.fit(name, lh, r.w * .5, lh * .7); pen.text(nm, r.x, r.y + lh, { size: z });
-    const nw = (Pen_m(pen).measureText(nm).width || nameW(nm, z)) + lh * .7;
-    if (r.w - nw > 80) pen.text(this.subtitle(), r.x + nw, r.y + lh, { size: lh * .74, a: .82, maxW: r.w - nw - (this.mono ? 170 : 0), minSize: 13 });
+    const { r, lh } = this, name = this.name, v = pen.view || {};
+    let nw = 0;
+    if (v.names !== false) { const [nm, z] = pen.fit(name, lh, r.w * .5, lh * .7); pen.text(nm, r.x, r.y + lh, { size: z, weight: 600 });
+      nw = (Pen_m(pen).measureText(nm).width || nameW(nm, z)) * (pen.ts || 1) + lh * .7; }
+    if (v.details !== false && r.w - nw > 80) pen.text(this.subtitle(), r.x + nw, r.y + lh, { size: lh * .8, a: .9, maxW: r.w - nw - (this.mono ? 170 : 0), minSize: 16 });
   }
   subtitle() { return this.label; }
   drawStatic(pen) { this.title(pen); this.body(pen); if (this.lesson && this.lessonMark) this.lessonMark(pen, new Set(this.lesson.pcs), this.lesson.root); }
   body() {}
-  draw(pen, t) { const act = this.lookup(t); this.play(pen, t, act); if (this.mono && act.length) this.noteTag(pen, act); }
+  draw(pen, t) { const act = this.lookup(t); this.play(pen, t, act); if (this.mono && act.length && pen.view?.tags !== false) this.noteTag(pen, act); }
   play() {}
   color(n) { return n.hand ? 'second' : 'accent'; }
   noteTag(pen, act) {
@@ -131,6 +132,8 @@ class Inst {
   }
 }
 const nameW = (s, size) => s.length * size * .43 + 4;
+// open strings are named plainly (C G D A, not B♯ G D A), whatever the key
+const OPEN_NAME = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 const Pen_m = pen => (pen.constructor._m ||= document.createElement('canvas').getContext('2d'));
 
 // ───────────────────────────── keyboards
@@ -173,10 +176,10 @@ class Keyboard extends Inst {
       const reg = [8, 8, 8, 0, 0, 0, 0, 0, 0], n = 9, dw = Math.min(top * .22, W * .025), gx = kx + W * .5 - n * dw * 1.6 / 2;
       for (let i = 0; i < n; i++) { const x = gx + i * dw * 1.6, len = top * .2 + reg[i] / 8 * top * .55;
         pen.rect(x, y0 + top * .08, dw, len, { w: 1.4, c: i < 2 ? 'second' : 'ink' }); }
-      pen.text('drawbars 888 000 000', gx + n * dw * 1.6 + 10, y0 + top * .45, { size: Math.max(10, top * .2), a: .5 });
+      pen.text('drawbars 888 000 000', gx + n * dw * 1.6 + 10, y0 + top * .45, { size: Math.max(14, top * .2), a: .75 });
       pen.line(kx, ky - 3, kx + W, ky - 3, { w: 1.6 });
     } else pen.line(kx, ky - 2, kx + W, ky - 2, { w: 1.4, a: .7 });
-    if (look === 'epiano') pen.text('tine piano', kx + W - 6, y0 + top * .7, { size: Math.max(10, top * .45), align: 'right', a: .5 });
+    if (look === 'epiano') pen.text('tine piano', kx + W - 6, y0 + top * .7, { size: Math.max(14, top * .45), align: 'right', a: .75 });
     for (let i = 1; i < this.whites.length; i++) pen.line(kx + i * kw, ky, kx + i * kw, ky + kh, { w: 1.3, wob: .3 });
     if (inv) for (const p of this.whites) pen.fillPoly(this.whitePoly(p).map(([x, y]) => [x + 1.2, y]), { a: .35 });
     for (let p = this.lo; p <= this.hi; p++) if (isBlack(p)) {
@@ -184,7 +187,7 @@ class Keyboard extends Inst {
       if (inv) pen.rect(x, ky, this.bw, this.bh, { w: 1.4 }); else pen.fillRect(x, ky, this.bw, this.bh, { a: .62 });
     }
     // C labels
-    for (const p of this.whites) if (p % 12 === 0) pen.text('C' + (p / 12 - 1), this.keyX(p) + kw / 2, ky + kh - 4, { size: clamp(kw * .55, 10, 15), align: 'center', a: p === 60 ? 1 : .65 });
+    for (const p of this.whites) if (p % 12 === 0) pen.text('C' + (p / 12 - 1), this.keyX(p) + kw / 2, ky + kh - 4, { size: clamp(kw * .7, 14, 19), align: 'center', a: p === 60 ? 1 : .8 });
   }
   play(pen, t, act) {
     const inv = this.opts.look === 'harpsichord';
@@ -238,7 +241,7 @@ class Fretted extends Inst {
     this.tabSource = haveTab ? 'tab' : 'solver';
   }
   get aspect() { return { bass: 4.6, fretless: 4.6, guitarron: 3.1, mandolin: 3.4, ukulele: 3.1, banjo: 3.7, electric: 3.9 }[this.kind] ?? 3.6; }
-  subtitle() { const tn = this.tuning.slice().reverse().map(p => this.sp(p).name.replace(/-?\d+$/, '')).join(' ');
+  subtitle() { const tn = this.tuning.slice().reverse().map(p => OPEN_NAME[((p % 12) + 12) % 12]).join(' ');
     return `${this.label} · ${this.tuning.length} strings · ${tn}${this.tracks[0].track.scaleMap ? ' · rings: the shape, double ring: root' : this.tabSource === 'tab' ? ' · tab fingering' : ''}`; }
   geom(b) {
     const k = this.kind, n = this.tuning.length, F = this.frets;
@@ -305,17 +308,18 @@ class Fretted extends Inst {
     pen.line(xn, top(xn) - 1, xn, bot(xn) + 1, { w: 3.4 });                // nut
     // frets, inlays, fret numbers
     for (let f = 1; f <= F; f++) { const x = fx(f); pen.line(x, top(x), x, bot(x), { w: this.opts.fretless ? .8 : 1.3, a: this.opts.fretless ? .35 : 1, wob: .2 }); }
+    let lastNum = -1e9; const nz = clamp(this.H * .12, 14, 19);
     for (const f of [3, 5, 7, 9, 12, 15, 17, 19, 21, 24]) if (f <= F) {
       const x = (fx(f - 1) + fx(f)) / 2, d = Math.min(3, (fx(f) - fx(f - 1)) * .14);
       if (f % 12 === 0) { pen.fillCircle(x, lerp(cy, top(x), .45), d, { a: .5 }); pen.fillCircle(x, lerp(cy, bot(x), .45), d, { a: .5 }); } else pen.fillCircle(x, cy, d, { a: .5 });
-      pen.text(String(f), x, bot(x) + Math.min(17, this.H * .14), { size: clamp(this.H * .1, 11, 16), align: 'center', a: .7 });
+      if (x - lastNum >= nz * 1.5 || f === 12) { pen.text(String(f), x, bot(x) + Math.max(nz, Math.min(19, this.H * .15)), { size: nz, align: 'center', a: .85 }); lastNum = x; }   // skip numbers that would crowd
     }
     // lesson map: every position of the scale / chord shape, roots ringed twice
     const map = this.tracks[0].track.scaleMap;
     if (map) { const gap = Math.abs(this.sy(1, xn) - this.sy(0, xn)) || 6;
-      for (const m of map) { if (m.s >= n) continue; const x = m.f > 0 ? lerp(fx(m.f - 1), fx(m.f), .62) : xn - 7, y = this.sy(m.s, x), rr = clamp(gap * .42, 2.5, 8);
-        pen.circle(x, y, rr, { w: 1.4, c: 'second', a: .9 }); if (m.root) pen.circle(x, y, rr * 1.45, { w: 1.2, c: 'second', a: .9 });
-        if (m.deg && rr >= 4) pen.text(m.deg, x, y - rr * 1.6, { size: clamp(rr * 1.5, 10, 15), align: 'center', c: 'second', a: .95 }); } }
+      for (const m of map) { if (m.s >= n) continue; const x = m.f > 0 ? lerp(fx(m.f - 1), fx(m.f), .62) : xn - 7, y = this.sy(m.s, x), rr = clamp(gap * .47, 2.5, 13);
+        pen.circle(x, y, rr, { w: 1.5, c: 'second', a: .95 }); if (m.root) pen.circle(x, y, rr * 1.35, { w: 1.3, c: 'second', a: .95 });
+        if (m.deg && rr >= 6) pen.text(m.deg, x, y + 1, { size: clamp(rr * 1.25, 11, 18), small: true, base: 'middle', align: 'center', c: 'second', weight: 600 }); } }   // degree inside its ring
     // strings (heavier for the low ones); banjo's short fifth string starts at the 5th fret
     for (let s = 0; s < n; s++) {
       const xs = this.opts.fifth && s === 4 ? fx(5) : xn, w = .9 + 1.5 * s / Math.max(1, n - 1);
@@ -355,7 +359,7 @@ class Bowed extends Inst {
     let dir = 1; for (const g of groupOnsets(this.notes)) { for (const n of g) n.bow = dir; dir = -dir; } }
   get aspect() { return this.opts.shape === 'violin' ? 3.2 : this.opts.shape === 'cello' ? 3.0 : 3.1; }
   get mono() { return true; }
-  subtitle() { return `${this.label} · ${this.tuning.slice().reverse().map(p => this.sp(p).name.replace(/-?\d+$/, '')).join(' ')}`; }
+  subtitle() { return `${this.label} · ${this.tuning.slice().reverse().map(p => OPEN_NAME[((p % 12) + 12) % 12]).join(' ')}`; }
   geom(b) {
     let W = b.w, H = b.h; const asp = this.aspect; if (W / H > asp) W = H * asp; else H = W / asp;
     const x0 = b.x + (b.w - W) / 2, y0 = b.y + (b.h - H) / 2, cy = y0 + H / 2;
@@ -669,7 +673,7 @@ class Harmonica extends Inst {
   play(pen, t, act) { for (const n of act) { if (!n.h) continue; const x = this.hx(n.h.hole), c = this.color(n), y0 = this.y0, Hh = this.H;
     pen.fillRect(x - this.W * .025, y0 + Hh * .43, this.W * .05, Hh * .14, { c, a: .85 });
     const up = n.h.dir === 'b', ay = up ? y0 + Hh * .2 : y0 + Hh * .8; pen.line(x, y0 + Hh * (up ? .42 : .58), x, ay, { w: 2.4, c, wob: 0 }); pen.line(x - 5, ay + (up ? 6 : -6), x, ay, { w: 2.4, c, wob: 0 }); pen.line(x + 5, ay + (up ? 6 : -6), x, ay, { w: 2.4, c, wob: 0 });
-    if (n.h.bend) pen.text('↶'.repeat(n.h.bend), x + 10, ay, { size: 12, c }); } }
+    if (n.h.bend) pen.text('↶'.repeat(n.h.bend), x + 10, ay, { size: 17, c }); } }
 }
 
 // ───────────────────────────── bandoneon / button accordion: chromatic C-system rows (a row climbs in minor thirds)
@@ -729,7 +733,7 @@ class Tab extends Inst {
     this.tuning = this.fr.tuning; this.minDur = .1;
   }
   get aspect() { return 6.4; }
-  subtitle() { return `Tab · ${this.tuning.length} strings · ${this.tuning.slice().reverse().map(p => this.sp(p).name.replace(/-?\d+$/, '')).join(' ')}`; }
+  subtitle() { return `Tab · ${this.tuning.length} strings · ${this.tuning.slice().reverse().map(p => OPEN_NAME[((p % 12) + 12) % 12]).join(' ')}`; }
   geom(b) { const n = this.tuning.length; this.b = b; this.gap = Math.min(b.h / (n + 1.2), 26); this.y0 = b.y + (b.h - this.gap * (n - 1)) / 2; this.px = b.x + b.w * .24; this.pps = b.w / 6.5; }
   body(pen) { const { b, gap, y0 } = this, n = this.tuning.length;
     for (let s = 0; s < n; s++) { pen.line(b.x + gap * 2.2, y0 + s * gap, b.x + b.w, y0 + s * gap, { w: 1.1, a: .8, wob: .2 }); pen.text(this.sp(this.tuning[s]).letter, b.x + gap * 1.6, y0 + s * gap + gap * .3, { size: gap * .8, align: 'right', a: .7 }); }

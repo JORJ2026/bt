@@ -15,14 +15,14 @@ export function libraryEntries(col) {
   return out;
 }
 
-export const NOTATION = /\.(mid|midi|kar|gp3|gp4|gp5|gp|gpif)$/i, AUDIO = /\.(mp3|wav|ogg|oga|m4a|aac|flac|webm|opus)$/i, SF2 = /\.sf2$/i;
+export const NOTATION = /\.(mid|midi|kar|rmi|gp3|gp4|gp5|gp|gpif)$/i, AUDIO = /\.(mp3|wav|ogg|oga|m4a|aac|flac|webm|opus)$/i, SF2 = /\.sf2$/i;
 export const stemOf = name => name.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '').toLowerCase().replace(/^[0-9a-f]{8}-/, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 // files: File[] (with webkitRelativePath when from a folder) → Map stem → {midi, gp, audio}
 export function groupFiles(files, into = new Map()) {
   for (const f of files) {
     const n = f.name; let kind = null;
-    if (/\.(mid|midi|kar)$/i.test(n)) kind = 'midi'; else if (/\.(gp3|gp4|gp5|gp|gpif)$/i.test(n)) kind = 'gp'; else if (AUDIO.test(n)) kind = 'audio'; else continue;
+    if (/\.(mid|midi|kar|rmi)$/i.test(n)) kind = 'midi'; else if (/\.(gp3|gp4|gp5|gp|gpif)$/i.test(n)) kind = 'gp'; else if (AUDIO.test(n)) kind = 'audio'; else continue;
     const st = stemOf(n); if (!into.has(st)) into.set(st, { stem: st, name: n.replace(/\.[^.]+$/, ''), files: {} });
     const e = into.get(st); if (!e.files[kind]) e.files[kind] = f;
   }
@@ -30,7 +30,7 @@ export function groupFiles(files, into = new Map()) {
 }
 export async function readSong(file) {
   const buf = await file.arrayBuffer(), n = file.name;
-  if (/\.(mid|midi|kar)$/i.test(n)) return parseMidi(buf, n);
+  if (/\.(mid|midi|kar|rmi)$/i.test(n)) return parseMidi(buf, n);
   if (/\.gpif$/i.test(n)) return parseGpif(buf, n, false);
   if (/\.gp$/i.test(n)) return parseGpif(buf, n, true);
   const head = new Uint8Array(buf, 0, 4);

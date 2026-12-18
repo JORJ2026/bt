@@ -78,7 +78,7 @@ function chalkStick(c, x, y, len, r, col, ang = 0) {
 const C = v => v.map(x => Math.round(x * 255));
 export const chalkboard = {
   id: 'chalkboard', name: 'Chalkboard', credit: 'Chalk, slate and frame ported from Lemo-Opuscar’s Chalkboard style (MIT).',
-  font: '"Gochi Hand", "Comic Sans MS", cursive', fontFamily: 'Gochi Hand', lineW: 1, cat: 'Sketch & Board', musicFont: '"Noto Music", "Segoe UI Symbol", serif',
+  font: '"Gochi Hand", "Comic Sans MS", cursive', fontFamily: 'Gochi Hand', smallFont: '"Patrick Hand", "Gochi Hand", cursive', lineW: 1, cat: 'Sketch & Board', musicFont: '"Noto Music", "Segoe UI Symbol", serif',
   palette: { ink: C([.95, .94, .90]), accent: C([1.0, .56, .26]), second: C([.98, .87, .45]), blue: C([.45, .72, .99]), red: C([.98, .40, .36]), green: C([.55, .85, .52]) },
   // where instruments may go (1920×1080 units): the slate, inside the frame
   slate: { x: 64, y: 40, w: 1792, h: 922 },

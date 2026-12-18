@@ -72,3 +72,36 @@ summary::-webkit-details-marker{display:none}
 #families{display:flex;flex-wrap:wrap;gap:2px 12px}#families label{display:flex;gap:6px;align-items:center;margin:0;color:var(--ink);font-size:14px;min-height:34px;cursor:pointer}
 
 .top .resetall{align-self:center}
+/* v2 */
+.stylepick label{color:var(--dim)}
+.btn.icon{min-width:36px;padding:6px 8px}
+.transport.second{gap:10px 16px;font-size:14px;color:var(--dim)}
+.transport .mini{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.transport .mini input[type=range]{width:90px;flex:0 0 90px}
+.transport .mini select{width:auto;min-height:34px;padding:4px 8px}
+.time{background:none;border:0;cursor:pointer;padding:6px}
+.welcome{display:flex;gap:14px;align-items:center;flex-wrap:wrap;color:var(--dim)}
+.songs li{position:relative;padding-left:34px;padding-right:28px}
+.songs li:focus-visible{outline:2px solid var(--acc2);outline-offset:1px}
+.songs li.playing{border-color:var(--acc2)}
+.songs li.empty{color:var(--dim);cursor:default;padding-left:10px}
+.songs .star,.songs .rm{position:absolute;top:6px;background:none;border:0;cursor:pointer;color:var(--dim);font-size:17px;line-height:1;padding:4px}
+.songs .star{left:6px}.songs .star.on{color:var(--acc2)}.songs .rm{right:4px;opacity:0;font-size:19px}
+.songs li:hover .rm,.songs li:focus-within .rm{opacity:1}
+.row2 .narrow{flex:0 0 92px}
+.row.left{justify-content:flex-start}.row.more{margin-top:10px}
+.checks{display:flex;flex-wrap:wrap;gap:2px 12px}.checks label{display:flex;gap:6px;align-items:center;margin:0!important;color:var(--ink)!important;font-size:14px!important;min-height:32px;cursor:pointer}
+.colors{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-top:6px}.colors label{margin:0!important}.colors input{display:block;width:52px;height:32px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
+.side input[type=text]{width:100%;background:#0c1711;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:38px;font-size:15px}
+.span2{grid-column:1/-1}
+.tracks li{grid-template-columns:auto 1fr auto}
+.tracks .mute{background:none;border:1px solid var(--line);border-radius:8px;cursor:pointer;min-width:34px;min-height:30px}.tracks .mute.on{border-color:var(--acc)}
+.busy span::before{content:"";display:inline-block;width:22px;height:22px;margin-right:12px;vertical-align:-4px;border:3px solid var(--acc2);border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+body.dragging::after{content:"Drop to add";position:fixed;inset:12px;border:3px dashed var(--acc);border-radius:18px;background:rgba(10,20,14,.72);display:grid;place-items:center;font:400 46px "Gochi Hand",cursive;color:var(--ink);pointer-events:none;z-index:50}
+.screen:fullscreen{border-radius:0;display:grid;place-items:center;background:#000}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;max-width:560px;padding:20px 24px}
+dialog::backdrop{background:rgba(0,0,0,.55)}dialog h2{font:400 30px "Gochi Hand",cursive;margin:0 0 10px}
+dialog td{padding:4px 14px 4px 0;vertical-align:top}kbd{background:#0c1711;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font:13px Inter,sans-serif}
+@media (max-width:760px){.stage{order:-1}.transport .mini input[type=range]{width:70px;flex-basis:70px}}
+.welcome[hidden],.songs .rm[hidden]{display:none}

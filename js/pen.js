@@ -10,7 +10,7 @@ export class Pen {
     if (typeof c === 'string' && (c.startsWith('rgb') || c.startsWith('#'))) return c;
     const p = this.pal[c || 'ink'] || this.pal.ink; return `rgba(${p[0]},${p[1]},${p[2]},${a})`;
   }
-  _op(len, draw) { if (this.ops) this.ops.push({ len: Math.max(1, len), draw, g: this.group }); else draw(this.ctx, 1); }
+  _op(len, draw) { if (this.ops) this.ops.push({ len: Math.max(1, len), draw, g: this.group }); else draw(this.ctx, 1, this.tctx); }
   // polyline with wobble; f = fraction drawn (intro)
   poly(pts, o = {}) {
     if (pts.length < 2) return;
@@ -79,14 +79,20 @@ export class Pen {
     while (s.length > 2 && w() > maxW) s = s.slice(0, -2) + '…';
     return [s, z]; }
   text(s, x, y, o = {}) {
+    if (this.ts && this.ts !== 1) o = { ...o, size: (o.size ?? 22) * this.ts, minSize: o.minSize ? o.minSize * this.ts : undefined };
     if (o.maxW) { const [t, z] = this.fit(s, o.size ?? 22, o.maxW, o.minSize ?? (o.size ?? 22) * .7, o.font); s = t; o = { ...o, size: z }; }
-    const size = o.size ?? 22, font = `${o.weight ?? ''} ${size}px ${o.font ?? this.font}`, color = this.col(o.c, o.a ?? 1);
-    const len = String(s).length * size * .5;
-    this._op(len, (ctx, f) => {
+    // legible everywhere: never smaller than 14 board pixels, a touch heavier for clean looks, and lines behind
+    // the letters are knocked out so strings, frets and staff lines never run through the words
+    const size = Math.max(o.small ? 11 : 15, o.size ?? 22), font = `${o.weight ?? (this.clean ? 500 : '')} ${size}px ${o.font ?? ((size < 26 && this.smallFont) || this.font)}`, color = this.col(o.c, Math.max(o.a ?? 1, .72));
+    const len = String(s).length * size * .5, ko = o.knockout !== false;
+    // the letters go on a text layer when there is one (kept clear of the medium's grain, so they stay sharp)
+    const put = (ctx, tc) => { if (ko) { ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = size * .34; ctx.lineJoin = 'round'; ctx.strokeStyle = '#000'; ctx.strokeText(s, x, y); ctx.restore(); }
+      if (tc && tc !== ctx) { tc.font = ctx.font; tc.fillStyle = ctx.fillStyle; tc.textAlign = ctx.textAlign; tc.textBaseline = ctx.textBaseline; tc.fillText(s, x, y); } else ctx.fillText(s, x, y); };
+    this._op(len, (ctx, f, tc) => {
       ctx.font = font; ctx.fillStyle = color; ctx.textAlign = o.align ?? 'left'; ctx.textBaseline = o.base ?? 'alphabetic';
       if (f < 1) { const m = ctx.measureText(s).width, x0 = o.align === 'center' ? x - m / 2 : o.align === 'right' ? x - m : x;
-        ctx.save(); ctx.beginPath(); ctx.rect(x0 - 4, y - size * 1.4, (m + 8) * f, size * 2); ctx.clip(); ctx.fillText(s, x, y); ctx.restore(); }
-      else ctx.fillText(s, x, y);
+        ctx.save(); ctx.beginPath(); ctx.rect(x0 - 4, y - size * 1.4, (m + 8) * f, size * 2); ctx.clip(); put(ctx); ctx.restore(); }
+      else put(ctx, tc);
     });
   }
   // replay recorded ops: groups write in parallel, each group stroke by stroke over [0,1]

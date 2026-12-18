@@ -1,6 +1,6 @@
-// Four song collections of 500 each, generated from chord progressions and band styles:
-// Andalusian cadence, blues, bluegrass and jazz. Every song is built on demand from its number (same song every time).
-import { Song, rng, pick, melody, comp, bass, drumBar, fill, chordName, NOTE, QUAL } from './band.js';
+// Song collections generated from chord progressions and band styles: Andalusian cadence, blues, bluegrass and
+// jazz (500 each), plus rock, pop, funk & soul, reggae & ska, Latin, country, gospel, Celtic, film and classical (50 each). Every song is built on demand from its number (same song every time).
+import { Song, rng, pick, melody, comp, bass, drumBar, fill, chordName, NOTE, QUAL, MAJOR_KEY, MINOR_KEY } from './band.js';
 
 // ───────── roman numerals → chords
 const DEG = { I: 0, II: 2, III: 4, IV: 5, V: 7, VI: 9, VII: 11 };
@@ -21,7 +21,8 @@ const bars = s => s.split('|').map(b => b.trim().split(/\s+/).filter(Boolean));
 const I = { nylon: ['Nylon Guitar', 24], flamenco: ['Flamenco Guitar', 24], steel: ['Acoustic Guitar', 25], jazzgtr: ['Jazz Guitar', 26], clean: ['Clean Guitar', 27], drive: ['Lead Guitar', 29], dist: ['Rhythm Guitar', 30], distLead: ['Lead Guitar', 30],
   surf: ['Surf Guitar', 27], bass: ['Bass', 33], upright: ['Upright Bass', 32], dbass: ['Double Bass', 43], piano: ['Piano', 0], rhodes: ['Rhodes', 4], organ: ['Organ', 16], harpsi: ['Harpsichord', 6],
   violin: ['Violin', 40], fiddle: ['Fiddle', 110], cello: ['Cello', 42], strings: ['Strings', 48], trumpet: ['Trumpet', 56], mtrumpet: ['Muted Trumpet', 59], tsax: ['Tenor Sax', 66], asax: ['Alto Sax', 65], bsax: ['Baritone Sax', 67],
-  flute: ['Flute', 73], celesta: ['Celesta', 8], harp: ['Harp', 46], choir: ['Choir', 52], churchorgan: ['Church Organ', 19], bandoneon: ['Bandoneon', 21], harmonica: ['Harmonica', 22], banjo: ['Banjo', 105], mandolin: ['Mandolin', 25], dobro: ['Dobro', 26], vibes: ['Vibraphone', 11], horns: ['Horns', 61], trombone: ['Trombone', 57], guitarron: ['Guitarron', 32], clarinet: ['Clarinet', 71] };
+  flute: ['Flute', 73], celesta: ['Celesta', 8], harp: ['Harp', 46], choir: ['Choir', 52], churchorgan: ['Church Organ', 19], bandoneon: ['Bandoneon', 21], harmonica: ['Harmonica', 22], banjo: ['Banjo', 105], mandolin: ['Mandolin', 25], dobro: ['Dobro', 26], vibes: ['Vibraphone', 11], horns: ['Horns', 61], trombone: ['Trombone', 57], guitarron: ['Guitarron', 32], clarinet: ['Clarinet', 71],
+  synth: ['Synth Lead', 81], synthpad: ['Synth Pad', 89], synthbass: ['Synth Bass', 38], horn: ['French Horn', 60], viola: ['Viola', 41], whistle: ['Tin Whistle', 73], pedal: ['Pedal Steel', 26], melodica: ['Melodica', 22] };
 
 // ───────── drum grids
 const G = {
@@ -48,6 +49,18 @@ const G = {
   twobeat: { 36: 'x...x...', 38: '..x...x.' },
   train: { 38: 'xooxxooxxooxxoox', 36: 'x.......x.......' },
   rumbablues: { 36: 'x.....x.x.......', 37: '....x.......x...', 42: 'x.x.x.x.x.x.x.x.' },
+  powerballad: { 36: 'x.......x.x.....', 38: '....X.......X...', 51: 'o.o.o.o.o.o.o.o.' },
+  punk: { 36: 'x...x...x...x...', 38: '..x...x...x...x.', 42: 'xxxxxxxxxxxxxxxx' },
+  onedrop: { 36: '........x.......', 37: '........x.......', 42: 'x.x.x.x.x.x.x.x.' },
+  ska: { 36: 'x.......x.......', 38: '....x.......x...', 42: '..x...x...x...x.' },
+  disco: { 36: 'x...x...x...x...', 38: '....x.......x...', 42: 'x.x.x.x.x.x.x.x.', 46: '..x...x...x...x.' },
+  motown: { 36: 'x.....x.x.......', 38: '....x.......x...', 54: 'x...x...x...x...', 42: 'x.x.x.x.x.x.x.x.' },
+  salsa: { 75: 'x..x...x..x.x...', 63: '......xx......xx', 62: '....x.......x...', 56: 'x.x.x.x.x.x.x.x.' },
+  chacha: { 36: 'x.......x.......', 56: 'x...x...x...x...', 63: '......xx......xx', 37: '....x.......x...' },
+  samba: { 36: 'x..xx..xx..xx..x', 38: '.g.x.g.x.g.x.g.x', 42: 'xxxxxxxxxxxxxxxx' },
+  bodhran: { 36: 'x.......x.......', 45: '..x.x.x...x.x.x.' },
+  jig: { 36: 'x.....', 45: '..x.xx' },
+  cinematic: { 41: 'x.....x...x.....', 43: '....x.......x...', 36: 'x.......x.......' },
 };
 
 // ───────── styles: meter, tempo, the band and how each part plays
@@ -98,6 +111,57 @@ const STY = {
   gypsy: { name: 'Gypsy jazz', meter: [4, 4], bpm: [170, 210], swing: .12, drums: null, parts: [['violin', 'lead'], ['jazzgtr', 'solo'], ['steel', 'comp', 'strum', { pattern: [[0, 'D', 1], [1, 'D', .8], [2, 'D', 1], [3, 'D', .8]] }, 'Rhythm Guitar'], ['upright', 'bass', 'root']] },
   organtrio: { name: 'Organ trio', meter: [4, 4], bpm: [120, 150], swing: .17, drums: 'swing', parts: [['jazzgtr', 'lead'], ['organ', 'comp', 'charleston', { low: 52 }], ['organ', 'bass', 'walk', {}, 'Organ Pedals']] },
   fusion: { name: 'Fusion', meter: [4, 4], bpm: [96, 116], drums: 'funk', parts: [['clean', 'lead'], ['rhodes', 'comp', 'pad', { low: 52 }], ['bass', 'bass', 'funk']] },
+  // rock
+  classicrock: { name: 'Classic rock', meter: [4, 4], bpm: [116, 140], drums: 'rock', parts: [['drive', 'lead'], ['dist', 'comp', 'power', { step: .5 }], ['organ', 'comp', 'pad'], ['bass', 'bass', 'eighths']] },
+  hardrock: { name: 'Hard rock', meter: [4, 4], bpm: [126, 150], drums: 'rock', parts: [['distLead', 'lead'], ['dist', 'comp', 'power', { step: .25 }], ['bass', 'bass', 'eighths']] },
+  powerballad: { name: 'Power ballad', meter: [4, 4], bpm: [66, 80], drums: 'powerballad', parts: [['drive', 'lead'], ['piano', 'comp', 'arp', { low: 50, step: .5, pattern: [0, 2, 3, 2, 1, 2, 3, 2] }], ['strings', 'comp', 'pad'], ['bass', 'bass', 'root']] },
+  punk: { name: 'Punk', meter: [4, 4], bpm: [168, 196], drums: 'punk', parts: [['distLead', 'lead'], ['dist', 'comp', 'power', { step: .5 }], ['bass', 'bass', 'eighths']] },
+  indie: { name: 'Indie rock', meter: [4, 4], bpm: [108, 128], drums: 'pop', parts: [['clean', 'lead'], ['steel', 'comp', 'strum'], ['bass', 'bass', 'root']] },
+  // pop
+  poprock: { name: 'Pop rock', meter: [4, 4], bpm: [104, 124], drums: 'pop', parts: [['synth', 'lead'], ['piano', 'comp', 'stabs', { pattern: [[0, .4], [1, .4], [2, .4], [3, .4]] }], ['clean', 'comp', 'strum'], ['bass', 'bass', 'eighths']] },
+  synthpop: { name: 'Synth pop', meter: [4, 4], bpm: [112, 128], drums: 'disco', parts: [['synth', 'lead'], ['synthpad', 'comp', 'pad'], ['synthbass', 'bass', 'eighths']] },
+  acoustic: { name: 'Acoustic pop', meter: [4, 4], bpm: [92, 112], drums: 'pop', parts: [['piano', 'lead'], ['steel', 'comp', 'strum'], ['bass', 'bass', 'root']] },
+  doowop: { name: 'Doo-wop (12/8)', meter: [12, 8], bpm: [72, 88], drums: 'slow128', parts: [['tsax', 'lead'], ['piano', 'comp', 'arp', { low: 52, step: .5, pattern: [0, 1, 2, 3, 2, 1] }], ['choir', 'comp', 'pad'], ['upright', 'bass', 'six8']] },
+  // funk & soul
+  funkF: { name: 'Funk', meter: [4, 4], bpm: [96, 112], drums: 'funk', parts: [['clean', 'lead'], ['horns', 'comp', 'stabs', { pattern: [[.75, .2], [1.5, .2], [2.75, .2], [3.5, .2]] }], ['rhodes', 'comp', 'pad', { low: 52 }], ['bass', 'bass', 'funk']] },
+  disco: { name: 'Disco', meter: [4, 4], bpm: [116, 126], drums: 'disco', parts: [['violin', 'lead'], ['clean', 'comp', 'strumHigh', { pattern: [[0, 'D', .8], [.5, 'U', .6], [1, 'D', .8], [1.5, 'U', .6], [2, 'D', .8], [2.5, 'U', .6], [3, 'D', .8], [3.5, 'U', .6]] }], ['strings', 'comp', 'pad'], ['bass', 'bass', 'eighths']] },
+  motown: { name: 'Motown soul', meter: [4, 4], bpm: [104, 124], drums: 'motown', parts: [['tsax', 'lead'], ['piano', 'comp', 'stabs', { pattern: [[0, .4], [1, .4], [2, .4], [3, .4]] }], ['organ', 'comp', 'pad'], ['bass', 'bass', 'walk']] },
+  neosoul: { name: 'Neo-soul', meter: [4, 4], bpm: [76, 90], swing: .08, drums: 'pop', parts: [['clean', 'lead'], ['rhodes', 'comp', 'pad', { low: 52 }], ['bass', 'bass', 'root']] },
+  // reggae & ska
+  onedrop: { name: 'One drop reggae', meter: [4, 4], bpm: [70, 84], drums: 'onedrop', parts: [['melodica', 'lead'], ['clean', 'comp', 'strumHigh', { pattern: [[1, 'D', .8], [3, 'D', .8]] }, 'Skank Guitar'], ['organ', 'comp', 'stabs', { pattern: [[.5, .2], [1.5, .2], [2.5, .2], [3.5, .2]] }], ['bass', 'bass', 'root']] },
+  ska: { name: 'Ska', meter: [4, 4], bpm: [140, 168], drums: 'ska', parts: [['trumpet', 'lead'], ['trombone', 'solo'], ['clean', 'comp', 'strumHigh', { pattern: [[.5, 'D', .8], [1.5, 'D', .8], [2.5, 'D', .8], [3.5, 'D', .8]] }, 'Skank Guitar'], ['piano', 'comp', 'stabs'], ['bass', 'bass', 'walk']] },
+  rocksteady: { name: 'Rocksteady', meter: [4, 4], bpm: [80, 96], drums: 'onedrop', parts: [['tsax', 'lead'], ['clean', 'comp', 'strumHigh', { pattern: [[1, 'D', .8], [3, 'D', .8]] }, 'Skank Guitar'], ['bass', 'bass', 'rumba']] },
+  dub: { name: 'Dub', meter: [4, 4], bpm: [66, 76], drums: 'onedrop', parts: [['piano', 'lead'], ['organ', 'comp', 'stabs', { pattern: [[.5, .2], [1.5, .2], [2.5, .2], [3.5, .2]] }], ['bass', 'bass', 'root']] },
+  // Latin
+  salsa: { name: 'Salsa', meter: [4, 4], bpm: [170, 200], drums: 'salsa', parts: [['trumpet', 'lead'], ['trombone', 'solo'], ['piano', 'comp', 'arp', { low: 55, step: .5, pattern: [0, 2, 1, 3, 2, 4, 3, 2] }, 'Piano Montuno'], ['bass', 'bass', 'rumba']] },
+  chacha: { name: 'Cha-cha', meter: [4, 4], bpm: [108, 124], drums: 'chacha', parts: [['flute', 'lead'], ['piano', 'comp', 'stabs', { pattern: [[0, .4], [1, .4], [2, .4], [2.5, .3], [3, .4]] }], ['bass', 'bass', 'root']] },
+  samba: { name: 'Samba', meter: [4, 4], bpm: [96, 112], drums: 'samba', parts: [['asax', 'lead'], ['nylon', 'comp', 'strum', { pattern: [[0, 'D', .9], [.75, 'D', .7], [1.5, 'D', .8], [2.5, 'D', .7], [3.25, 'D', .7]] }], ['bass', 'bass', 'bossa']] },
+  // country
+  honkytonk: { name: 'Honky-tonk', meter: [4, 4], bpm: [140, 168], drums: 'twobeat', parts: [['fiddle', 'lead'], ['pedal', 'solo'], ['steel', 'comp', 'strum', { pattern: [[1, 'D', .8], [3, 'D', .8]] }], ['piano', 'comp', 'stabs', { pattern: [[1, .3], [3, .3]] }], ['bass', 'bass', 'root']] },
+  trainbeat: { name: 'Train beat', meter: [4, 4], bpm: [150, 176], drums: 'train', parts: [['harmonica', 'lead'], ['clean', 'solo'], ['steel', 'comp', 'strum'], ['bass', 'bass', 'root']] },
+  countryballad: { name: 'Country ballad', meter: [4, 4], bpm: [66, 80], drums: 'pop', parts: [['pedal', 'lead'], ['piano', 'comp', 'arp', { low: 52, step: .5, pattern: [0, 2, 3, 2, 1, 2, 3, 2] }], ['strings', 'comp', 'pad'], ['bass', 'bass', 'root']] },
+  countrywaltz: { name: 'Country waltz', meter: [3, 4], bpm: [96, 120], drums: 'pop34', parts: [['fiddle', 'lead'], ['steel', 'comp', 'strum', { pattern: [[0, 'D', 1], [1, 'D', .8], [2, 'D', .8]] }], ['bass', 'bass', 'waltz']] },
+  countryrock: { name: 'Country rock', meter: [4, 4], bpm: [118, 140], drums: 'rock', parts: [['drive', 'lead'], ['steel', 'comp', 'strum'], ['organ', 'comp', 'pad'], ['bass', 'bass', 'eighths']] },
+  // gospel & soul
+  gospelshuffle: { name: 'Gospel shuffle', meter: [4, 4], bpm: [100, 120], swing: .17, drums: 'shuffle', parts: [['choir', 'lead'], ['organ', 'comp', 'charleston', { low: 52 }], ['piano', 'comp', 'stabs'], ['bass', 'bass', 'walk']] },
+  gospelballad: { name: 'Gospel ballad (12/8)', meter: [12, 8], bpm: [60, 72], drums: 'slow128', parts: [['choir', 'lead'], ['piano', 'comp', 'arp', { low: 50, step: .5, pattern: [0, 1, 2, 3, 2, 1] }], ['organ', 'comp', 'pad'], ['bass', 'bass', 'six8']] },
+  southernsoul: { name: 'Southern soul', meter: [4, 4], bpm: [96, 112], drums: 'motown', parts: [['tsax', 'lead'], ['horns', 'comp', 'stabs'], ['organ', 'comp', 'pad'], ['bass', 'bass', 'root']] },
+  // Celtic
+  reel: { name: 'Reel', meter: [4, 4], bpm: [104, 120], drums: 'bodhran', parts: [['fiddle', 'lead'], ['whistle', 'solo'], ['mandolin', 'comp', 'strumHigh', { pattern: [[0, 'D', .9], [1, 'D', .8], [2, 'D', .9], [3, 'D', .8]] }], ['steel', 'comp', 'strum'], ['upright', 'bass', 'root']] },
+  jig: { name: 'Jig (6/8)', meter: [6, 8], bpm: [80, 96], drums: 'jig', parts: [['fiddle', 'lead'], ['whistle', 'solo'], ['steel', 'comp', 'strum', { pattern: [[0, 'D', 1], [1.5, 'D', .8]] }], ['upright', 'bass', 'six8']] },
+  slowair: { name: 'Slow air', meter: [4, 4], bpm: [60, 72], drums: null, parts: [['whistle', 'lead'], ['harp', 'comp', 'arp', { low: 48, step: .5, pattern: [0, 2, 4, 2, 1, 3, 4, 3] }], ['strings', 'comp', 'pad'], ['cello', 'bass', 'root', { low: 36 }]] },
+  celticwaltz: { name: 'Celtic waltz', meter: [3, 4], bpm: [90, 110], drums: null, parts: [['violin', 'lead'], ['harp', 'comp', 'arp', { low: 48, step: .5, pattern: [0, 1, 2, 3, 2, 1] }], ['cello', 'bass', 'waltz', { low: 36 }]] },
+  // film
+  epic: { name: 'Epic', meter: [4, 4], bpm: [84, 100], drums: 'cinematic', parts: [['horn', 'lead'], ['strings', 'comp', 'pad'], ['piano', 'comp', 'arp', { low: 48, step: .5, pattern: [0, 1, 2, 1, 0, 1, 2, 1] }, 'Ostinato Piano'], ['cello', 'bass', 'lament', { low: 36 }]] },
+  adventure: { name: 'Adventure', meter: [4, 4], bpm: [108, 124], drums: 'cinematic', parts: [['trumpet', 'lead'], ['violin', 'solo'], ['strings', 'comp', 'pad'], ['harp', 'comp', 'arp', { low: 48, step: .5, pattern: [0, 2, 4, 2, 1, 3, 4, 3] }], ['dbass', 'bass', 'root']] },
+  fantasy: { name: 'Fantasy lullaby', meter: [3, 4], bpm: [70, 84], drums: null, parts: [['celesta', 'lead'], ['harp', 'comp', 'arp', { low: 48, step: .5, pattern: [0, 1, 2, 3, 2, 1] }], ['strings', 'comp', 'pad'], ['dbass', 'bass', 'waltz']] },
+  suspense: { name: 'Suspense', meter: [4, 4], bpm: [90, 100], drums: 'cinematic', parts: [['cello', 'lead'], ['strings', 'comp', 'pad'], ['piano', 'comp', 'arp', { low: 45, step: .5, pattern: [0, 1, 0, 2, 0, 1, 0, 2] }, 'Ostinato Piano'], ['dbass', 'bass', 'lament', { low: 28 }]] },
+  // classical
+  baroque4: { name: 'Baroque', meter: [4, 4], bpm: [84, 100], drums: null, parts: [['violin', 'lead'], ['harpsi', 'comp', 'arp', { low: 52, step: .5, pattern: [0, 1, 2, 3, 2, 1, 2, 3] }], ['cello', 'bass', 'eighths', { low: 36 }]] },
+  quartet: { name: 'String quartet', meter: [4, 4], bpm: [80, 100], drums: null, parts: [['violin', 'lead'], ['viola', 'comp', 'arp', { low: 52, step: .5, pattern: [0, 1, 2, 1, 0, 1, 2, 1] }], ['cello', 'bass', 'root', { low: 36 }]] },
+  pianowaltz: { name: 'Piano waltz', meter: [3, 4], bpm: [140, 168], drums: null, parts: [['piano', 'lead'], ['piano', 'comp', 'waltz', { low: 52 }, 'Piano Left Hand']] },
+  nocturne: { name: 'Nocturne', meter: [4, 4], bpm: [60, 72], drums: null, parts: [['piano', 'lead'], ['piano', 'comp', 'arp', { low: 40, step: .5, pattern: [0, 2, 4, 5, 4, 2, 1, 2] }, 'Piano Left Hand']] },
+  chamber: { name: 'Chamber winds', meter: [4, 4], bpm: [84, 100], drums: null, parts: [['flute', 'lead'], ['clarinet', 'solo'], ['harp', 'comp', 'arp', { low: 48, step: .5, pattern: [0, 2, 4, 2, 1, 3, 4, 3] }], ['cello', 'bass', 'root', { low: 36 }]] },
   latinJ: { name: 'Latin jazz', meter: [4, 4], bpm: [180, 210], drums: 'latinjazz', parts: [['trumpet', 'lead'], ['tsax', 'solo'], ['piano', 'comp', 'stabs', { pattern: [[0, .3], [1.5, .3], [2.5, .3], [3.5, .3]] }], ['bass', 'bass', 'bossa']] },
 };
 
@@ -124,13 +188,42 @@ const PROG = {
     ['Rhythm changes bridge', 'III7 | III7 | VI7 | VI7 | II7 | II7 | V7 | V7'], ['Tritone substitution', 'ii7 | bII7 | Imaj7 | Imaj7'], ['Backdoor ii–V', 'iv7 | bVII7 | Imaj7 | Imaj7'],
     ['Modal (Dorian vamp)', 'i7 | i7 | i7 | i7 | bii7 | bii7 | i7 | i7'], ['Minor swing', 'i6 | i6 | iv6 | iv6 | V7 | V7 | i6 | i6'],
   ],
+  rock: [['I–V–vi–IV', 'I | V | vi | IV'], ['Mixolydian I–bVII–IV', 'I | bVII | IV | I'], ['Three-chord rock', 'I | IV | V | IV'], ['Minor rock (i–bVI–bIII–bVII)', 'i | bVI | bIII | bVII'], ['Riff in minor', 'i | i | bVII | IV'], ['I–IV–I–V', 'I | IV | I | V']],
+  pop: [['Four-chord pop', 'I | V | vi | IV'], ['Sad pop (vi–IV–I–V)', 'vi | IV | I | V'], ['Fifties (I–vi–IV–V)', 'I | vi | IV | V'], ['Royal road (IV–V–iii–vi)', 'IV | V | iii | vi'], ['I–iii–IV–V', 'I | iii | IV | V'], ['Minor pop (i–bVI–bVII)', 'i | bVI | bVII | i']],
+  funk: [['Dorian vamp (minor)', 'i7 | i7 | IV7 | IV7'], ['One-chord groove', 'I9 | I9 | I9 | I9'], ['I7–IV7 soul', 'I7 | IV7 | I7 | IV7'], ['Minor funk (i7–iv7)', 'i7 | iv7 | i7 | V7'], ['Soul turnaround', 'Imaj7 | vi7 | ii7 | V7'], ['Disco minor (i–iv–bVII–bIII)', 'i7 | iv7 | bVII | bIIImaj7']],
+  reggae: [['I–IV', 'I | IV | I | IV'], ['I–V', 'I | V | I | V'], ['vi–IV–I–V', 'vi | IV | I | V'], ['Minor reggae (i–iv)', 'i | iv | i | iv'], ['I–IV–V–IV', 'I | IV | V | IV'], ['Minor skank (i–bVII)', 'i | bVII | i | bVII']],
+  latin: [['Montuno I–IV–V–IV', 'I IV | V IV | I IV | V IV'], ['Minor montuno (i–iv–V)', 'i | iv | V7 | i'], ['ii–V–I', 'ii7 | V7 | Imaj7 | Imaj7'], ['Son (I–V7)', 'I | V7 | V7 | I'], ['Minor descent (i–bVII–bVI–V)', 'i | bVII | bVI | V7'], ['Guajira (I–IV–V)', 'I | IV | V7 | I']],
+  country: [['I–IV–V', 'I | I | IV | I | V | V | I | I'], ['I–V–IV', 'I | V | IV | I'], ['I–vi–IV–V', 'I | vi | IV | V'], ['Waylon (I–bVII–IV)', 'I | bVII | IV | I'], ['Bakersfield (I–IV–I–V)', 'I | IV | I | V7'], ['Ballad (I–iii–IV–V)', 'I | iii | IV | V']],
+  gospel: [['Amen (I–IV/I)', 'I | IV/I | I | IV/I'], ['I–iii–IV–V', 'I | iii | IV | V'], ['Gospel ii–V', 'Imaj7 | vi7 | ii7 | V7'], ['IV–V–iii–vi', 'IV | V | iii | vi'], ['Seven-three-six (I–III7–vi)', 'I | III7 | vi | V7'], ['Minor praise (vi–IV–I–V)', 'vi | IV | I | V']],
+  celtic: [['Dorian (i–bVII)', 'i | bVII | i | bVII'], ['I–IV–I–V', 'I | IV | I | V'], ['Mixolydian (I–bVII)', 'I | bVII | I | bVII'], ['Minor air (i–bIII–bVII–i)', 'i | bIII | bVII | i'], ['I–V–vi–IV', 'I | V | vi | IV'], ['Minor reel (i–bVII–bVI–bVII)', 'i | bVII | bVI | bVII']],
+  film: [['Epic minor (i–bVI–bIII–bVII)', 'i | bVI | bIII | bVII'], ['Heroic (I–bVI–bVII–I)', 'I | bVI | bVII | I'], ['Minor drama (i–iv–bVI–V)', 'i | iv | bVI | V'], ['Wonder (I–III–IV–iv)', 'I | III | IV | iv'], ['Minor tension (i–bII)', 'i | bII | i | bII'], ['Rising (IV–V–vi)', 'IV | V | vi | vi']],
+  classical: [['Canon (I–V–vi–iii–IV–I–IV–V)', 'I | V | vi | iii | IV | I | IV | V'], ['Cadence (I–IV–V–I)', 'I | IV | V7 | I'], ['Minor cadence (i–iv–V–i)', 'i | iv | V7 | i'], ['Circle of fifths', 'I | IV | viiø7 | iii | vi | ii | V7 | I'], ['Minor lament (i–v/bVII–iv/bVI–V)', 'i | v/bVII | iv/bVI | V'], ['Pastorale (I–ii–V–I)', 'I | ii | V7 | I']],
 };
-const KEYS = { andalusian: [9, 4, 2, 11, 7, 0, 5, 10, 3, 8, 1, 6], blues: [9, 4, 7, 2, 0, 10, 5, 3, 11, 6, 8, 1], bluegrass: [7, 9, 2, 0, 4, 10, 5, 11, 3, 8, 1, 6], jazz: [5, 10, 3, 0, 7, 8, 1, 2, 9, 4, 6, 11] };
+const KEYS = { rock: [4, 9, 2, 7, 0, 5, 11, 10, 6, 3, 1, 8], pop: [0, 7, 2, 9, 5, 4, 10, 3, 8, 11, 6, 1], funk: [4, 9, 2, 7, 0, 5, 10, 3, 6, 11, 8, 1], reggae: [7, 2, 9, 0, 4, 5, 10, 3, 11, 8, 6, 1], latin: [0, 7, 5, 10, 2, 9, 3, 4, 8, 11, 1, 6],
+  country: [7, 2, 9, 4, 0, 5, 10, 11, 3, 8, 1, 6], gospel: [3, 8, 10, 5, 0, 1, 7, 2, 6, 9, 4, 11], celtic: [2, 7, 9, 4, 0, 5, 11, 10, 3, 8, 1, 6], film: [2, 0, 9, 4, 7, 5, 11, 10, 3, 8, 1, 6], classical: [0, 7, 2, 5, 9, 4, 10, 3, 8, 11, 6, 1], andalusian: [9, 4, 2, 11, 7, 0, 5, 10, 3, 8, 1, 6], blues: [9, 4, 7, 2, 0, 10, 5, 3, 11, 6, 8, 1], bluegrass: [7, 9, 2, 0, 4, 10, 5, 11, 3, 8, 1, 6], jazz: [5, 10, 3, 0, 7, 8, 1, 2, 9, 4, 6, 11] };
 const STYLES_OF = { andalusian: ['rumba', 'sevillanas', 'surf', 'metal', 'bolero', 'tango', 'chaconne', 'jazzwaltzA', 'popballad', 'mariachi', 'bluesrock', 'bossaA'],
   blues: ['shuffleB', 'texas', 'slowblues', 'boogieB', 'jump', 'delta', 'funkB', 'bluesrockB', 'rumbablues', 'minorjazzB'],
   bluegrass: ['breakdown', 'fiddletune', 'bgwaltz', 'gospel', 'newgrass', 'flatpick'],
-  jazz: ['swingJ', 'bebop', 'ballad', 'bossaJ', 'jwaltz', 'gypsy', 'organtrio', 'fusion', 'latinJ'] };
+  jazz: ['swingJ', 'bebop', 'ballad', 'bossaJ', 'jwaltz', 'gypsy', 'organtrio', 'fusion', 'latinJ'],
+  rock: ['classicrock', 'hardrock', 'powerballad', 'punk', 'indie'], pop: ['poprock', 'synthpop', 'acoustic', 'doowop', 'popballad'], funk: ['funkF', 'disco', 'motown', 'neosoul', 'fusion'],
+  reggae: ['onedrop', 'ska', 'rocksteady', 'dub'], latin: ['salsa', 'chacha', 'samba', 'bossaA', 'bolero', 'tango'], country: ['honkytonk', 'trainbeat', 'countryballad', 'countrywaltz', 'countryrock'],
+  gospel: ['gospelshuffle', 'gospelballad', 'southernsoul', 'choirorgan'], celtic: ['reel', 'jig', 'slowair', 'celticwaltz'], film: ['epic', 'adventure', 'fantasy', 'suspense'], classical: ['baroque4', 'quartet', 'pianowaltz', 'nocturne', 'chamber', 'chaconne'] };
+const EXTRA = ['rock', 'pop', 'funk', 'reggae', 'latin', 'country', 'gospel', 'celtic', 'film', 'classical'];
 const MINORISH = { andalusian: () => true, blues: p => /^Minor/.test(p), bluegrass: p => /^Minor/.test(p), jazz: p => /Minor|Modal/.test(p) };
+for (const c of EXTRA) MINORISH[c] = p => /minor|Dorian|Epic|tension|drama|lament|descent/i.test(p) && !/Sad pop|Minor praise/.test(p);
+// song-title words for the newer collections
+const TW = {
+  rock: [['Electric', 'Highway', 'Wild', 'Thunder', 'Neon', 'Broken', 'Midnight', 'Rebel', 'Iron', 'Burning', 'Restless', 'Concrete'], ['Road', 'Heart', 'Engine', 'Fire', 'City', 'Radio', 'Storm', 'Night', 'Machine', 'Sky', 'Riot', 'Gasoline']],
+  pop: [['Golden', 'Paper', 'Summer', 'Starlight', 'Sugar', 'Little', 'Satellite', 'Velvet', 'Ocean', 'Glitter', 'Cherry', 'Silver'], ['Hearts', 'Lights', 'Dreams', 'Parade', 'Kiss', 'Days', 'Skyline', 'Echo', 'Balloon', 'Polaroid', 'Sunrise', 'Waves']],
+  funk: [['Super', 'Slick', 'Funky', 'Cosmic', 'Sweet', 'Smooth', 'Booty', 'Mighty', 'Groovy', 'Uptown', 'Disco', 'Soul'], ['Strut', 'Train', 'Machine', 'Shuffle', 'Grease', 'Boogie', 'Fever', 'Thing', 'Glide', 'Pocket', 'Ride', 'Stomp']],
+  reggae: [['Island', 'Sunshine', 'Roots', 'Easy', 'Kingston', 'Irie', 'Natural', 'Rising', 'Positive', 'Mystic', 'Dread', 'Seaside'], ['Vibes', 'Rock', 'Breeze', 'Skank', 'Rhythm', 'Morning', 'Riddim', 'Harbour', 'Steppers', 'Lion', 'Sound', 'Tide']],
+  latin: [['Caliente', 'Noche', 'Dulce', 'Rojo', 'Luna', 'Fuego', 'Bella', 'Tropical', 'Habana', 'Copacabana', 'Sabroso', 'Alegre'], ['Corazón', 'Montuno', 'Fiesta', 'Calle', 'Mambo', 'Son', 'Brisa', 'Playa', 'Baile', 'Salsa', 'Ritmo', 'Café']],
+  country: [['Dusty', 'Lonesome', 'Whiskey', 'Gravel', 'Tumbleweed', 'Honky-Tonk', 'Back Porch', 'Prairie', 'Red Dirt', 'Long Haul', 'Small Town', 'Desert'], ['Boots', 'Road', 'Heartache', 'Rodeo', 'Train', 'Saturday', 'Diner', 'Sunset', 'Pickup', 'Ranch', 'Jukebox', 'Two-Step']],
+  gospel: [['Glory', 'Morning', 'Higher', 'Joyful', 'Blessed', 'Sweet', 'Amazing', 'Golden', 'Mercy', 'Promised', 'Rising', 'Shining'], ['Light', 'River', 'Ground', 'Shore', 'Morning', 'Praise', 'Road', 'Hallelujah', 'Home', 'Wings', 'Choir', 'Sunday']],
+  celtic: [['Misty', 'Green', 'Wandering', "Piper's", 'Highland', 'Dublin', 'Galway', 'Kerry', 'Stony', "Sailor's", 'Heather', 'Moonlit'], ['Reel', 'Glen', 'Shore', 'Lass', 'Harbour', 'Hornpipe', 'Bridge', 'Hill', 'Lough', 'Fair', 'Road', 'Isle']],
+  film: [['Distant', 'Fallen', 'Rising', 'Last', 'Silent', 'Hidden', 'Eternal', 'Crimson', 'Frozen', 'Golden', 'Shadow', 'Forgotten'], ['Kingdom', 'Voyage', 'Horizon', 'Legacy', 'Empire', 'Forest', 'Stars', 'Quest', 'Citadel', 'Ocean', 'Dawn', 'Garden']],
+  classical: [['Little', 'Evening', 'Spring', 'Pastoral', 'Morning', 'Gentle', 'Autumn', 'Grand', 'Courtly', 'Winter', 'Moonlight', 'Garden'], ['Minuet', 'Prelude', 'Serenade', 'Romance', 'Sonatina', 'Air', 'Gavotte', 'Etude', 'Nocturne', 'Waltz', 'Pavane', 'Rondo']],
+};
 
 const PLACE = ['Granada', 'Sevilla', 'Córdoba', 'Málaga', 'Cádiz', 'Ronda', 'Jerez', 'Almería', 'Triana', 'the Alhambra', 'Toledo', 'Huelva', 'Nerja', 'Jaén', 'Mijas', 'Úbeda'];
 const NOUN = ['Moon', 'Rose', 'Fountain', 'Candle', 'Courtyard', 'Fan', 'Road', 'Heart', 'Lantern', 'Shawl', 'Bell', 'Window', 'Orange Tree', 'Wind', 'River', 'Dancer', 'Matador', 'Balcony', 'Olive Grove', 'Guitar', 'Night', 'Mirror', 'Veil', 'Well'];
@@ -147,6 +240,8 @@ export const PROG_COLLECTIONS = {
   blues: { name: 'Blues progressions', count: 500 },
   bluegrass: { name: 'Bluegrass progressions', count: 500 },
   jazz: { name: 'Jazz progressions', count: 500 },
+  rock: { name: 'Rock', count: 50 }, pop: { name: 'Pop', count: 50 }, funk: { name: 'Funk & soul', count: 50 }, reggae: { name: 'Reggae & ska', count: 50 }, latin: { name: 'Latin', count: 50 },
+  country: { name: 'Country', count: 50 }, gospel: { name: 'Gospel', count: 50 }, celtic: { name: 'Celtic & folk', count: 50 }, film: { name: 'Film & cinematic', count: 50 }, classical: { name: 'Classical & baroque', count: 50 },
 };
 // catalog entry (cheap: no notes) for song n (0-based) of a collection
 export function progEntry(col, n) {
@@ -157,8 +252,9 @@ export function progEntry(col, n) {
   const tName = col === 'andalusian' ? pick(r, [() => `The ${pick(r, NOUN)} of ${pick(r, PLACE)}`, () => `${pick(r, ADJ)} ${pick(r, NOUN)}`, () => `Four Steps Down to the ${pick(r, NOUN)}`, () => `${pick(r, PLACE)} ${pick(r, NOUN)}`])()
     : col === 'blues' ? pick(r, [() => `${pick(r, BLUES_A)} ${pick(r, BLUES_N)} Blues`, () => `${pick(r, BLUES_N)} ${pick(r, ['Shuffle', 'Stomp', 'Boogie', 'Moan', 'Ramble', 'Walk'])}`, () => `${pick(r, BLUES_A)} ${pick(r, BLUES_N)}`])()
     : col === 'bluegrass' ? pick(r, [() => `${pick(r, GRASS_A)} ${pick(r, GRASS_N)}`, () => `${pick(r, GRASS_N)} ${pick(r, ['Breakdown', 'Special', 'Reel', 'Rag', 'Stomp'])}`, () => `Down at ${pick(r, GRASS_A)} ${pick(r, GRASS_N)}`])()
+    : TW[col] ? pick(r, [() => `${pick(r, TW[col][0])} ${pick(r, TW[col][1])}`, () => `The ${pick(r, TW[col][0])} ${pick(r, TW[col][1])}`, () => `${pick(r, TW[col][1])} of the ${pick(r, TW[col][0])} ${pick(r, TW[col][1])}`])()
     : pick(r, [() => `${pick(r, JAZZ_A)} ${pick(r, JAZZ_N)}`, () => `${pick(r, JAZZ_N)} for ${pick(r, ['Monk', 'Bird', 'Trane', 'Dizzy', 'Ella', 'Mingus', 'Bags', 'Wes', 'Django', 'Lady Day'])}`, () => `${pick(r, JAZZ_A)} ${pick(r, JAZZ_N)} ${pick(r, ['Blues', 'Waltz', 'Samba', 'Strut', 'Bop'])}`])();
-  const keyName = NOTE[key] + (minor ? ' minor' : ' major');
+  const keyName = (minor ? MINOR_KEY : MAJOR_KEY)[key % 12] + (minor ? ' minor' : ' major');
   return { col, n, title: `${num} ${tName}`, sub: `${prog[0]} · ${STY[style].name} · ${keyName}`, key, minor, style, prog };
 }
 // sections: intro, head, solos, head, ending, sized so songs run about 1½–3 minutes
@@ -174,6 +270,8 @@ export function buildProg(e) {
   const barsList = [];
   for (const [sec, times] of plan) { const n = Math.round(times * loop); for (let k = 0; k < n; k++) barsList.push({ sec, chords: P[k % loop] }); }
   barsList.push({ sec: 'end', chords: [parseRoman(e.minor ? 'i' : (e.col === 'blues' ? 'I7' : 'I'), e.key)] });
+  const SEC = { intro: 'Intro', head: 'Theme', solo: 'Solo', solo2: 'Second solo', outro: 'Outro', end: 'Ending' };
+  S.sections = barsList.map((b, i) => (i === 0 || barsList[i - 1].sec !== b.sec) ? { t: i * S.barQ * S.spq, name: SEC[b.sec] } : null).filter(Boolean);
   // chord list with positions
   const all = []; barsList.forEach((b, i) => { const d = S.barQ / b.chords.length; b.chords.forEach((c, k) => all.push({ q: i * S.barQ + k * d, d, chord: c, sec: b.sec, bar: i })); });
   const last = all[all.length - 1]; last.d = S.barQ;
@@ -186,13 +284,16 @@ export function buildProg(e) {
     let base;
     if (e.col === 'blues') base = [0, 3, 5, 6, 7, 10].map(i => (e.key + i) % 12).concat(c.root % 12 === e.key % 12 && !e.minor ? [(e.key + 4) % 12] : []);
     else if (e.col === 'bluegrass') base = (e.minor ? [0, 2, 3, 5, 7, 9, 10] : [0, 2, 4, 7, 9]).map(i => (e.key + i) % 12);
+    else if ((e.col === 'funk' || e.col === 'celtic') && e.minor) base = [0, 2, 3, 5, 7, 9, 10].map(i => (e.key + i) % 12);          // Dorian
+    else if (['rock', 'celtic', 'country', 'funk', 'film'].includes(e.col) && !e.minor && /bVII/.test(e.prog[1])) base = [0, 2, 4, 5, 7, 9, 10].map(i => (e.key + i) % 12);   // Mixolydian
     else base = keyScale.map(i => (e.key + i) % 12);
+    if (['latin', 'film', 'classical', 'gospel'].includes(e.col) && e.minor && c.root === (e.key + 7) % 12) base = base.map(p => p === (e.key + 10) % 12 ? (e.key + 11) % 12 : p);   // raised 7th over V
     if (e.col === 'andalusian' && c.root === (e.key + 7) % 12) base = base.map(p => p === (e.key + 10) % 12 ? (e.key + 11) % 12 : p);   // raised 7th over V
     if (e.col === 'jazz') { const t = tonePcs(c); base = [...new Set([...t, ...base.filter(p => !t.some(x => Math.abs(x - p) === 1 || Math.abs(x - p) === 11))])]; }
     return base;
   };
   const range = ik => ({ violin: [62, 86], fiddle: [62, 86], flute: [67, 91], trumpet: [60, 82], mtrumpet: [60, 82], tsax: [52, 76], asax: [58, 81], bsax: [45, 66], harmonica: [60, 84], bandoneon: [60, 84], vibes: [60, 86],
-    mandolin: [62, 86], banjo: [55, 79], dobro: [55, 79], piano: [60, 84], organ: [60, 84], clean: [57, 81], drive: [57, 84], distLead: [55, 84], surf: [57, 81], nylon: [55, 79], flamenco: [55, 79], steel: [55, 79], jazzgtr: [55, 79] }[ik] || [55, 79]);
+    mandolin: [62, 86], banjo: [55, 79], dobro: [55, 79], pedal: [55, 81], synth: [60, 84], horn: [53, 77], viola: [55, 79], clarinet: [55, 84], whistle: [74, 93], melodica: [60, 84], celesta: [72, 96], choir: [57, 77], cello: [43, 67], trombone: [46, 70], piano: [60, 84], organ: [60, 84], clean: [57, 81], drive: [57, 84], distLead: [55, 84], surf: [57, 81], nylon: [55, 79], flamenco: [55, 79], steel: [55, 79], jazzgtr: [55, 79] }[ik] || [55, 79]);
   const secChords = name => all.filter(c => c.sec === name);
   const barsOf = name => { const l = secChords(name); return l.length ? [l[0].bar, l[l.length - 1].bar - l[0].bar + 1] : null; };
   for (const t of tracks) {
@@ -210,6 +311,7 @@ export function buildProg(e) {
       S.note(t.tr, (barsList.length - 1) * S.barQ, S.barQ, closest(range(t.ik), e.key), 96);
     } else if (t.role === 'comp') {
       const ch = all.filter(c => c.sec !== 'intro' || ['arp', 'pad', 'strum', 'strumHigh', 'waltz'].includes(t.kind));
+      if (['mandolin', 'banjo', 'dobro', 'pedal'].includes(t.ik) && (t.kind === 'strum' || t.kind === 'strumHigh')) o.range = t.ik === 'mandolin' ? [55, 79] : [50, 74];   // not guitar shapes
       comp(S, t.tr, ch, t.kind, o);
     } else if (t.role === 'bass') bass(S, t.tr, all.filter(c => c.sec !== 'intro' || t.kind !== 'walk'), t.kind, { ...o, low: t.opt.low ?? (t.ik === 'cello' ? 36 : 28) });
   }

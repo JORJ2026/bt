@@ -4,16 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chalk Band — animated instruments from MIDI and Guitar Pro</title>
-<meta name="description" content="Import MIDI or Guitar Pro files (or a whole folder), watch every track drawn as its real instrument on a classroom blackboard or in 98 other looks, and export MP4 videos with your own recording or a built-in sound engine.">
+<meta name="description" content="Import MIDI or Guitar Pro files (or a whole folder or zip), watch every track drawn as its real instrument on a classroom blackboard or in 100+ other looks, and export MP4 videos with your own recording or a built-in sound engine.">
+<meta name="theme-color" content="#0f1c15">
+<meta property="og:title" content="Chalk Band">
+<meta property="og:description" content="Every track of a MIDI or Guitar Pro file drawn as its real instrument, animated in time — with thousands of built-in songs and lessons and MP4 export.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Inter:wght@400;500;600&family=Noto+Music&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Patrick+Hand&family=Inter:wght@400;500;600&family=Noto+Music&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <header class="top">
   <h1>Chalk Band</h1>
   <p class="tag">every track, drawn as its instrument</p>
-  <label class="stylepick">Look <select id="style"></select></label>
+  <div class="stylepick">
+    <label for="style">Look</label>
+    <button id="lookPrev" class="btn small icon" title="Previous look ( , )" aria-label="Previous look">◀</button>
+    <select id="style" title="How the board is drawn"></select>
+    <button id="lookNext" class="btn small icon" title="Next look ( . )" aria-label="Next look">▶</button>
+    <button id="lookRand" class="btn small icon" title="Random look" aria-label="Random look">⚄</button>
+  </div>
+  <button id="helpBtn" class="btn small icon" title="Keyboard shortcuts and help ( ? )" aria-label="Help">?</button>
   <button id="resetAll" class="btn small resetall" title="Clear imported songs, settings, saved layouts and the chosen look">Reset all</button>
 </header>
 
@@ -21,18 +35,21 @@
   <aside class="lib">
     <div class="libadd">
       <label for="colPick">Built-in library</label>
-      <div class="row2"><select id="colPick"></select><button id="colAdd" class="btn small">Add</button></div>
+      <div class="row2"><select id="colPick" title="Pick a collection of built-in songs or lessons"></select><button id="colAdd" class="btn small" title="Add this collection to the list">Add</button></div>
     </div>
     <div id="drop" class="drop">
-      <p><b>Drop MIDI, Guitar Pro or a whole folder here</b><br><small>.mid .gp3 .gp4 .gp5 .gp — plus .mp3/.wav recordings with the same name</small></p>
+      <p><b>Drop MIDI, Guitar Pro, a folder or a zip here</b><br><small>.mid .kar .rmi .gp3 .gp4 .gp5 .gp .zip — plus .mp3/.wav recordings with the same name</small></p>
       <div class="row">
-        <label class="btn">Add files<input id="files" type="file" multiple accept=".mid,.midi,.kar,.gp3,.gp4,.gp5,.gp,.gpif,.mp3,.wav,.ogg,.m4a,.flac,.aac,.sf2" hidden></label>
-        <label class="btn">Add folder<input id="folder" type="file" webkitdirectory multiple hidden></label>
+        <label class="btn" title="Choose files">Add files<input id="files" type="file" multiple accept=".mid,.midi,.kar,.rmi,.gp3,.gp4,.gp5,.gp,.gpif,.zip,.mp3,.wav,.ogg,.m4a,.flac,.aac,.sf2" hidden></label>
+        <label class="btn" title="Choose a whole folder">Add folder<input id="folder" type="file" webkitdirectory multiple hidden></label>
       </div>
     </div>
-    <div class="libhead"><span id="count">No songs yet</span><button id="clear" class="link" hidden>Clear</button></div>
-    <div class="filters"><select id="colFilter" aria-label="Show collection"><option value="">All songs</option></select><input id="search" type="search" placeholder="Search titles" aria-label="Search titles"></div>
-    <ol id="songs" class="songs"></ol>
+    <div class="libhead"><span id="count">No songs yet</span><span><button id="randomSong" class="link" title="Play a random song from the list" hidden>Random</button><button id="clear" class="link" title="Empty the list" hidden>Clear</button></span></div>
+    <div class="filters">
+      <select id="colFilter" aria-label="Show collection" title="Show one collection, your favourites or your own files"><option value="">All songs</option></select>
+      <div class="row2"><input id="search" type="search" placeholder="Search titles, keys, styles  ( / )" aria-label="Search titles"><select id="sort" aria-label="Sort" title="Sort the list" class="narrow"><option value="">As added</option><option value="az">A–Z</option><option value="za">Z–A</option></select></div>
+    </div>
+    <ol id="songs" class="songs" aria-label="Songs"></ol>
     <button id="more" class="btn small wide" hidden>Show more</button>
   </aside>
 
@@ -43,48 +60,100 @@
       <div id="busy" class="busy" hidden><span></span></div>
     </div>
     <div class="transport">
-      <button id="play" class="round" aria-label="Play">▶</button>
-      <span id="time" class="time">0:00 / 0:00</span>
-      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
-      <label class="tog"><input id="edit" type="checkbox"> Arrange</label>
-      <button id="resetLayout" class="link">Reset layout</button>
+      <button id="prevSong" class="btn small icon" title="Previous song ( P )" aria-label="Previous song">⏮</button>
+      <button id="play" class="round" aria-label="Play" title="Play / pause ( Space )">▶</button>
+      <button id="nextSong" class="btn small icon" title="Next song ( N )" aria-label="Next song">⏭</button>
+      <button id="time" class="time" title="Click to show time left">0:00 / 0:00</button>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position" title="Position ( ← → )">
     </div>
-    <p id="hint" class="hint">Arrange: drag an instrument to move it, drag its corner to resize. The arrangement is kept for every song with the same band.</p>
-    <div id="msg" class="msg" role="status"></div>
+    <div class="transport second">
+      <label class="mini" title="Volume ( M mutes )">🔊<input id="volume" type="range" min="0" max="100" value="90" aria-label="Volume"></label>
+      <label class="mini" title="Practice speed (sound keeps its pitch)">Speed <select id="speed" aria-label="Speed"><option value="0.5">50%</option><option value="0.75">75%</option><option value="0.9">90%</option><option value="1" selected>100%</option></select></label>
+      <label class="mini" title="What happens when a song ends">After a song <select id="after" aria-label="After a song"><option value="stop">stop</option><option value="repeat">repeat it</option><option value="next">play the next</option><option value="shuffle">play a random one</option></select></label>
+      <label class="tog" title="Click on every beat ( C )"><input id="click" type="checkbox"> Metronome</label>
+      <label class="tog" title="Move and resize instruments on the board"><input id="edit" type="checkbox"> Arrange</label>
+      <button id="undoLayout" class="link" title="Undo the last move ( Ctrl+Z )" hidden>Undo</button>
+      <button id="resetLayout" class="link" title="Put every instrument back where it started">Reset layout</button>
+      <button id="full" class="btn small icon" title="Full screen ( F )" aria-label="Full screen">⛶</button>
+    </div>
+    <p id="hint" class="hint">Arrange: drag an instrument to move it, drag its corner to resize, arrow keys nudge the last one you touched, double-click puts one back. Kept for every song with the same band.</p>
+    <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    <div id="welcome" class="welcome" hidden><button id="demo" class="btn primary">Try a demo song</button><span>or drop your own MIDI / Guitar Pro files on the left</span></div>
   </section>
 
   <aside class="side">
-    <details open><summary>Sound</summary>
-      <label>Soundtrack <select id="audioSrc"></select></label>
-      <div class="row"><label class="btn small">Add recording…<input id="addAudio" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" hidden></label>
-        <label class="btn small">Load SoundFont…<input id="addSf" type="file" accept=".sf2" hidden></label></div>
-      <label>Recording offset <span id="offv">0 ms</span><input id="offset" type="range" min="-2000" max="2000" step="10" value="0"></label>
-      <label>Realism <select id="preset"></select></label>
-      <label>Human feel <span id="humv">50%</span><input id="human" type="range" min="0" max="100" value="50"></label>
+    <details open data-k="sound"><summary>Sound</summary>
+      <label>Soundtrack <select id="audioSrc" title="What you hear: your recording, sampled instruments, the synth, a SoundFont, or nothing"></select></label>
+      <div class="row"><label class="btn small" title="Add an MP3/WAV of this song">Add recording…<input id="addAudio" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" hidden></label>
+        <label class="btn small" title="Use your own .sf2 SoundFont">Load SoundFont…<input id="addSf" type="file" accept=".sf2" hidden></label></div>
+      <label>Recording offset <span id="offv">0 ms</span><input id="offset" type="range" min="-2000" max="2000" step="10" value="0" title="Move the recording earlier or later to line it up"></label>
+      <label>Realism <select id="preset" title="Room and tone of the built-in sound"></select></label>
+      <label>Human feel <span id="humv">50%</span><input id="human" type="range" min="0" max="100" value="50" title="Small changes in timing and loudness, like real players"></label>
       <p class="note">Built-in sound uses EasyMix Studio’s “make MIDI sound real” treatment: human timing, instrument body, room, glue.</p>
     </details>
-    <details open><summary>Tracks</summary>
+    <details open data-k="board"><summary>Board</summary>
+      <fieldset class="fams"><legend>Show on the board</legend><div id="viewChecks" class="checks"></div></fieldset>
+      <div class="grid2">
+        <label>Text size <span id="tsv">100%</span><input id="textScale" type="range" min="70" max="160" step="5" value="100"></label>
+        <label>Line weight <span id="lsv">100%</span><input id="lineScale" type="range" min="60" max="200" step="10" value="100"></label>
+        <label>Chords ahead <select id="chordCount"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5" selected>5</option></select></label>
+        <label>End pause <select id="outro"><option value="0">none</option><option value="2" selected>2 s</option><option value="4">4 s</option></select></label>
+      </div>
+      <div class="colors"><label>Lines <input id="cInk" type="color"></label><label>Highlight <input id="cAccent" type="color"></label><label>Lesson marks <input id="cSecond" type="color"></label><button id="cReset" class="link" title="Use the look's own colours">Look’s colours</button></div>
+      <label>Title for this song <input id="cTitle" type="text" placeholder="(the song’s own title)"></label>
+      <label>Line under the title <input id="cSub" type="text" placeholder="(key, tempo, style…)"></label>
+    </details>
+    <details open data-k="tracks"><summary>Tracks</summary>
       <label>Guitar tab <select id="tabMode"><option value="lead">Under the lesson / first guitar</option><option value="all">Under every guitar</option><option value="off">Off</option></select></label>
-      <fieldset class="fams"><legend>Include instruments (picture and sound)</legend><div id="families"></div></fieldset>
+      <fieldset class="fams"><legend>Include instruments (picture and sound)</legend><div id="families" class="checks"></div></fieldset>
+      <div class="row left"><button id="showAll" class="link">Show all</button><button id="hideAll" class="link">Hide all</button><button id="unmuteAll" class="link">Unmute all</button></div>
       <ul id="tracks" class="tracks"></ul>
       <label class="tog"><input id="useTab" type="checkbox" checked> Use Guitar Pro fingering when there is one</label>
     </details>
-    <details open><summary>Video</summary>
+    <details open data-k="video"><summary>Video</summary>
       <div class="grid2">
         <label>Size <select id="res"><option value="auto">Auto · ≤ 5 min each</option><option value="1280">720p</option><option value="1920" selected>1080p</option><option value="2560">1440p</option><option value="3840">4K</option></select></label>
         <label>Frames <select id="fps"><option>24</option><option selected>30</option><option>60</option></select></label>
         <label>Quality <select id="quality"><option value=".045">Small</option><option value=".07" selected>Standard</option><option value=".12">High</option></select></label>
         <label>Intro <select id="intro"><option value="0">None</option><option value="2.5" selected>Board draws itself</option></select></label>
+        <label class="span2">Length <select id="clip"><option value="all">Whole song</option><option value="first30">First 30 seconds</option><option value="first60">First minute</option><option value="here30">30 seconds from the playhead</option><option value="here60">1 minute from the playhead</option></select></label>
       </div>
       <button id="export" class="btn wide primary">Export this song as MP4</button>
       <button id="exportAll" class="btn wide">Export all listed songs</button>
+      <label class="tog"><input id="skipDone" type="checkbox" checked> Skip songs already exported</label>
       <button id="exportReel" class="btn wide">Export a reel of this collection</button>
+      <div class="row left more">
+        <button id="savePng" class="btn small" title="Save this frame as a 1920×1080 picture">Save picture</button>
+        <button id="saveMidi" class="btn small" title="Save the song (built-in songs too) as a MIDI file">Save as MIDI</button>
+        <button id="saveChords" class="btn small" title="Save the chords bar by bar as a text file">Chord chart</button>
+        <button id="copyLink" class="btn small" title="Copy a link that opens this built-in song">Copy link</button>
+      </div>
       <div id="prog" class="prog" hidden><div class="bar"><i></i></div><span></span><button id="cancel" class="link">Cancel</button></div>
       <p class="note" id="codecNote"></p>
     </details>
-    <p class="credits">Looks after the <a href="https://github.com/lemomo-ai/lemo-opuscar">Lemo-Opuscar</a> style library (MIT); chalkboard ported from its Chalkboard style. Sound treatment after EasyMix Studio. MP4 muxing by <a href="https://github.com/Vanilagy/mp4-muxer">mp4-muxer</a>.</p>
+    <p class="credits">Looks after the <a href="https://github.com/lemomo-ai/lemo-opuscar">Lemo-Opuscar</a> style library (MIT); chalkboard ported from its Chalkboard style. Sound treatment after EasyMix Studio. Samples: FluidR3 GM (CC BY 3.0). MP4 muxing by <a href="https://github.com/Vanilagy/mp4-muxer">mp4-muxer</a>.<br><span id="ver">v2.0</span> · <a href="UPGRADES.md">What’s new</a> · <a href="https://github.com/JORJ2026/bt">Source</a></p>
   </aside>
 </main>
+
+<dialog id="help" aria-label="Help">
+  <h2>Keyboard shortcuts</h2>
+  <table>
+    <tr><td><kbd>Space</kbd></td><td>Play / pause (or click the board)</td></tr>
+    <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Back / forward 5 seconds (<kbd>Shift</kbd>: 15)</td></tr>
+    <tr><td><kbd>Home</kbd> <kbd>End</kbd></td><td>Start / end of the song</td></tr>
+    <tr><td><kbd>N</kbd> <kbd>P</kbd></td><td>Next / previous song</td></tr>
+    <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>Move through the song list (when it has focus)</td></tr>
+    <tr><td><kbd>/</kbd></td><td>Search the list</td></tr>
+    <tr><td><kbd>M</kbd></td><td>Mute / unmute</td></tr>
+    <tr><td><kbd>C</kbd></td><td>Metronome on / off</td></tr>
+    <tr><td><kbd>F</kbd></td><td>Full screen</td></tr>
+    <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Previous / next look</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo the last instrument move (Arrange)</td></tr>
+    <tr><td><kbd>?</kbd></td><td>This help</td></tr>
+  </table>
+  <p>Everything on the board can be changed: <b>Board</b> turns each item on or off and sets text size, line weight, colours and the title; <b>Arrange</b> moves and resizes instruments; <b>Tracks</b> picks each part's instrument, hides or mutes it.</p>
+  <form method="dialog"><button class="btn primary">Close</button></form>
+</dialog>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

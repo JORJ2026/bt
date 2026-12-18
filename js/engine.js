@@ -72,19 +72,41 @@ export function autoLayout(insts, area) {
 export class Board {
   constructor(song, style, opts = {}) {
     this.song = song; this.style = style; this.opts = opts;
+    // what the board shows (Board panel): every item can be turned off; text size, line weight, colours, own title
+    const v = this.view = { title: true, meta: true, chords: true, clock: true, counter: true, section: true, progress: true, names: true, details: true, tags: true, turn: true, lyrics: true, chordCount: 5, textScale: 1, lineScale: 1, ...(opts.view || {}) };
+    const hex = h => /^#[0-9a-f]{6}$/i.test(h || '') ? [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)) : null;
+    this.pal = { ...style.palette }; for (const k of ['ink', 'accent', 'second']) { const c = hex(v[k]); if (c) this.pal[k] = c; }
+    this.area = { ...style.area }; if (song.lyrics && v.lyrics) this.area.h -= 50;
     this.key = song.keySig || findKey(song.tracks); this.sp = makeSpeller(this.key);
     const specs = planInstruments(song, opts.overrides || {}, { tab: opts.tab, exclude: opts.exclude });
     this.specs = specs;
     this.insts = specs.filter(s => !s.hidden).map(s => makeInstrument({ ...s, sp: this.sp, useTab: opts.useTab !== false, lesson: song.lesson || null }));
     this.chords = opts.chords === false ? [] : chordTimeline(song, this.sp);
     this.duration = song.duration;
+    this.tempoMap = song.tempos?.length ? song.tempos : [{ t: 0, bpm: 120 }]; this.tempoChanges = new Set(this.tempoMap.map(x => Math.round(x.bpm))).size > 1;
+    this.sections = (song.sections || []).filter(x => x.name);
     this.intro = opts.intro ?? 2.5; this.outro = opts.outro ?? 2;
     style.init();
     this.relayout(opts.layout || {});
   }
   get videoDuration() { return this.intro + this.duration + this.outro; }
+  // a pen in this board's colours, line weight and text size
+  pen(ctx, record = false) { const st = this.style, p = new Pen(ctx, this.pal, st.font, record, (st.lineW || 1) * (this.view.lineScale || 1), !!st.clean); p.smallFont = st.smallFont; p.ts = this.view.textScale || 1; p.view = this.view; return p; }
+  // seconds → [bar, beat, fraction of the beat, tempo] along the song's tempo map and first time signature
+  where(t) { const T = this.tempoMap; let q = 0, bpm = T[0].bpm; for (let i = 0; i < T.length; i++) { const t0 = T[i].t, t1 = i + 1 < T.length ? T[i + 1].t : Infinity; if (t <= t0) break; bpm = T[i].bpm; q += (Math.min(t, t1) - t0) * bpm / 60; }
+    const ts = this.song.timeSigs?.[0] || { num: 4, den: 4 }, beatQ = ts.den === 8 && ts.num % 3 === 0 ? 1.5 : 4 / ts.den, beats = ts.den === 8 && ts.num % 3 === 0 ? ts.num / 3 : ts.num;
+    const b = q / beatQ; return [Math.floor(b / beats) + 1, Math.floor(b % beats) + 1, b % 1, bpm]; }
+  // every beat of the song in seconds, [t, downbeat?] (the metronome)
+  beats() { const out = [], T = this.tempoMap, ts = this.song.timeSigs?.[0] || { num: 4, den: 4 }, compound = ts.den === 8 && ts.num % 3 === 0, beatQ = compound ? 1.5 : 4 / ts.den, per = compound ? ts.num / 3 : ts.num;
+    let t = 0, i = 0, k = 0; while (t < this.duration + .01 && k < 20000) { while (i + 1 < T.length && T[i + 1].t <= t + 1e-6) i++; out.push([t, k % per === 0]); t += beatQ * 60 / T[i].bpm; k++; } return out; }
+  // karaoke: the current line, the words already sung in the accent colour
+  lyricLine(pen, t) { const L = this.song.lyrics; let i = -1; for (let k = 0; k < L.length; k++) { if (L[k].t <= t + .05) i = k; else break; } if (i < 0) i = 0;
+    const line = L[i].line, words = L.filter(x => x.line === line), a = this.area, y = a.y + a.h + 40, size = 34;
+    const full = words.map(w => w.text).join(''), m = Pen._m || (Pen._m = document.createElement('canvas').getContext('2d')); m.font = `${size * (pen.ts || 1)}px ${pen.smallFont || this.style.font}`;
+    let x = a.x + a.w / 2 - m.measureText(full).width / (pen.ts || 1) / 2;
+    for (const w of words) { const sung = w.t <= t + .05; pen.text(w.text, x, y, { size, c: sung ? 'accent' : 'ink', a: sung ? 1 : .8 }); x += m.measureText(w.text).width / (pen.ts || 1); } }
   relayout(custom = {}) {
-    this.auto = autoLayout(this.insts, this.style.area);
+    this.auto = autoLayout(this.insts, this.area);
     this.rects = {};
     for (const it of this.insts) { const r = custom[it.id] || this.auto[it.id]; this.rects[it.id] = r; it.layout(r); }
     this.baked = null;
@@ -94,32 +116,35 @@ export class Board {
     if (this.baked && this.baked.scale === scale) return this.baked;
     const W = Math.round(1920 * scale), Hh = Math.round(1080 * scale);
     const bg = mk(W, Hh), bc = bg.getContext('2d'); bc.setTransform(scale, 0, 0, scale, 0, 0); this.style.background(bc);
-    const rec = new Pen(null, this.style.palette, this.style.font, true, this.style.lineW || 1, !!this.style.clean);
+    const rec = this.pen(null, true);
     // header: title, artist and key
     const hd = this.style.header, s = this.song;
     rec.group = -1;
-    const meta = [s.lesson ? 'Lesson: ' + s.lesson.what : '', s.subtitle || s.artist, s.subtitle ? '' : this.sp.keyName, s.tempos?.[0] ? Math.round(s.tempos[0].bpm) + ' bpm' : '', s.timeSigs?.[0] ? `${s.timeSigs[0].num}/${s.timeSigs[0].den}` : ''].filter(Boolean).join('  ·  ');
-    const titleW = this.chords.length ? 930 : 1420;
-    rec.text(s.title || 'Untitled', hd.x, hd.y + 36, { size: 38, maxW: titleW, minSize: 24 });
-    rec.text(meta, hd.x, hd.y + 72, { size: 23, a: .85, maxW: titleW + 60, minSize: 16 });
-    rec.line(hd.x, hd.y + hd.h - 2, hd.x + hd.w, hd.y + hd.h - 2, { w: 1.4, a: .35 });
+    const nm = pc => { const x = this.sp(60 + pc); return x.letter + (x.acc > 0 ? '♯'.repeat(x.acc) : x.acc < 0 ? '♭'.repeat(-x.acc) : ''); };
+    const meta = [s.lesson ? 'Lesson: ' + s.lesson.what : '', s.lesson?.pcs?.length ? 'notes ' + [...s.lesson.pcs].sort((a, b) => ((a - s.lesson.root + 12) % 12) - ((b - s.lesson.root + 12) % 12)).map(nm).join(' ') : '', s.subtitle || s.artist, s.subtitle ? '' : this.sp.keyName, s.tempos?.[0] ? Math.round(s.tempos[0].bpm) + ' bpm' : '', s.timeSigs?.[0] ? `${s.timeSigs[0].num}/${s.timeSigs[0].den}` : ''].filter(Boolean).join('  ·  ');
+    const v = this.view, titleW = this.chords.length && v.chords ? 930 : v.clock ? 1420 : 1700;
+    if (v.title) rec.text(v.customTitle || s.title || 'Untitled', hd.x, hd.y + 36, { size: 40, maxW: titleW, minSize: 26, weight: 600 });
+    if (v.meta) rec.text(v.customSub || meta, hd.x, v.title ? hd.y + 72 : hd.y + 40, { size: 25, a: .92, maxW: titleW + 60, minSize: 18 });
+    if (v.title || v.meta || v.chords || v.clock) rec.line(hd.x, hd.y + hd.h - 2, hd.x + hd.w, hd.y + hd.h - 2, { w: 1.4, a: .35 });
+    // clean looks: each instrument sits on a soft card
+    if (this.style.clean) this.insts.forEach((it, i) => { rec.group = i; const r = this.rects[it.id]; rec.fillPath(c => c.roundRect(r.x - 12, r.y - 6, r.w + 24, r.h + 14, 14), { a: this.style.dark ? .05 : .035 }, 20); });
     this.insts.forEach((it, i) => { rec.group = i; it.drawStatic(rec); });
     const ops = rec.ops;
-    const chalk = mk(W, Hh), cc = chalk.getContext('2d'); cc.setTransform(scale, 0, 0, scale, 0, 0); for (const op of ops) op.draw(cc, 1);
-    const base = mk(W, Hh), b = base.getContext('2d'); b.drawImage(bg, 0, 0); this.style.finish(chalk, b, scale, -1); if (this.style.post) this._post = true;
-    const layer = mk(W, Hh);
-    this.baked = { scale, W, H: Hh, bg, ops, base, layer };
+    const chalk = mk(W, Hh), cc = chalk.getContext('2d'), txt = mk(W, Hh), tc = txt.getContext('2d'); cc.setTransform(scale, 0, 0, scale, 0, 0); tc.setTransform(scale, 0, 0, scale, 0, 0); for (const op of ops) op.draw(cc, 1, tc);
+    const base = mk(W, Hh), b = base.getContext('2d'); b.drawImage(bg, 0, 0); this.style.finish(chalk, b, scale, -1); b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; b.drawImage(txt, 0, 0); if (this.style.post) this._post = true;
+    const layer = mk(W, Hh), tlayer = mk(W, Hh);
+    this.baked = { scale, W, H: Hh, bg, ops, base, layer, tlayer };
     return this.baked;
   }
   // the chord sounding now (large, in the accent colour) and the next ones
   chordStrip(pen, t, hd) {
     const C = this.chords; let i = C.findIndex(c => t < c.t1); if (i < 0) return;
     const x0 = hd.x + 1000, y = hd.y + 40;
-    pen.text('chords', x0 - 14, y - 2, { size: 19, a: .7, align: 'right' });
+    pen.text('chords', x0 - 14, y - 2, { size: 21, a: .8, align: 'right' });
     const cur = C[i], now = t >= cur.t0; let x = x0;
-    for (let k = 0; k < 5 && i + k < C.length; k++) { const c = C[i + k], big = k === 0 && now, sz = big ? 46 : 30;
-      const [txt, z] = pen.fit(c.name, sz, 150, sz * .7); pen.text(txt, x, y + (big ? 6 : 0), { size: z, c: big ? 'accent' : 'ink', a: big ? 1 : .85 - k * .1 });
-      x += (Pen._m.measureText(txt).width || 60) + 30; if (x > hd.x + hd.w - 190) break; }
+    for (let k = 0; k < (this.view.chordCount ?? 5) && i + k < C.length; k++) { const c = C[i + k], big = k === 0 && now, sz = big ? 46 : 30;
+      const ts = pen.ts || 1, [txt, z] = pen.fit(c.name, sz * ts, 150 * ts, sz * .7 * ts); pen.text(txt, x, y + (big ? 6 : 0), { size: z / ts, c: big ? 'accent' : 'ink', a: big ? 1 : .85 - k * .1 });
+      x += (Pen._m.measureText(txt).width || 60) + 30 * ts; if (x > hd.x + hd.w - 190) break; }
   }
   // draw video time tv into ctx (canvas of the bake size)
   render(ctx, tv, scale) {
@@ -134,17 +159,25 @@ export class Board {
     }
     ctx.drawImage(B.base, 0, 0);
     lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, B.W, B.H); lc.setTransform(scale, 0, 0, scale, 0, 0);
-    const pen = new Pen(lc, this.style.palette, this.style.font, false, this.style.lineW || 1, !!this.style.clean);
+    const tl = B.tlayer.getContext('2d'); tl.setTransform(1, 0, 0, 1, 0, 0); tl.clearRect(0, 0, B.W, B.H); tl.setTransform(scale, 0, 0, scale, 0, 0);
+    const pen = this.pen(lc), v = this.view; pen.tctx = tl;
     for (const it of this.insts) it.draw(pen, t);
-    // clock, chord strip and progress line
+    // clock, bar and beat, section, chord strip and progress line
     const hd = this.style.header, d = this.duration, u = clamp(t / d);
-    pen.text(`${fmtTime(Math.min(t, d))} / ${fmtTime(d)}`, hd.x + hd.w, hd.y + 36, { size: 24, align: 'right', a: .8 });
-    if (this.chords.length) this.chordStrip(pen, t, hd);
-    const yt = this.song.yourTurn || this.song.lesson?.yourTurn; if (yt && t >= yt[0] && t < yt[1]) { const a = this.style.area;
+    if (v.clock) pen.text(`${fmtTime(Math.min(t, d))} / ${fmtTime(d)}`, hd.x + hd.w, hd.y + 36, { size: 27, align: 'right', a: .9 });
+    if (v.counter && t >= 0 && t <= d) { const [bar, beat, frac, bpm] = this.where(t), lab = `bar ${bar} · beat ${beat}${this.tempoChanges ? ` · ♩ ${Math.round(bpm)}` : ''}`;
+      pen.text(lab, hd.x + hd.w - 18, hd.y + 70, { size: 21, align: 'right', a: .85 }); pen.fillCircle(hd.x + hd.w - 6, hd.y + 63, 5.5, { c: 'accent', a: Math.max(.15, 1 - frac * 2.5) }); }
+    const sec = v.section && this.sections.length ? [...this.sections].reverse().find(x => t >= x.t) : null;
+    if (sec && t <= d) pen.text(sec.name, hd.x + hd.w - (v.counter ? 260 : 0), hd.y + 70, { size: 22, align: 'right', c: 'accent', maxW: 220 });
+    if (v.chords && this.chords.length) this.chordStrip(pen, t, hd);
+    const yt = this.song.yourTurn || this.song.lesson?.yourTurn; if (v.turn && yt && t >= yt[0] && t < yt[1]) { const a = this.area;
       pen.text(`Your turn — play along · ${Math.ceil(yt[1] - t)}`, a.x + a.w / 2, a.y + 8, { size: 34, align: 'center', c: 'accent' }); }
+    if (this.song.lyrics && v.lyrics) this.lyricLine(pen, t);
     const sl = this.style.slate, py = sl.y + sl.h - 14;
-    pen.line(sl.x + 30, py, sl.x + 30 + (sl.w - 60) * u, py, { w: 2.4, c: 'accent', a: .8, wob: 0 });
-    pen.fillCircle(sl.x + 30 + (sl.w - 60) * u, py, 4, { c: 'accent' });
+    if (v.progress) { pen.line(sl.x + 30, py, sl.x + 30 + (sl.w - 60) * u, py, { w: 2.4, c: 'accent', a: .8, wob: 0 });
+      for (const x of this.sections) if (x.t > 0) { const px = sl.x + 30 + (sl.w - 60) * clamp(x.t / d); pen.line(px, py - 6, px, py + 6, { w: 1.6, a: .6, wob: 0 }); }
+      pen.fillCircle(sl.x + 30 + (sl.w - 60) * u, py, 4, { c: 'accent' }); }
     this.style.finish(L, ctx, scale, tv);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.drawImage(B.tlayer, 0, 0); ctx.restore();
   }
 }

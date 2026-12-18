@@ -1,0 +1,3 @@
+{ "name": "Chalk Band", "short_name": "Chalk Band", "description": "Every track of a MIDI or Guitar Pro file drawn as its real instrument, animated, with MP4 export.",
+  "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#0f1c15", "theme_color": "#0f1c15",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }] }

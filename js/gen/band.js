@@ -6,6 +6,8 @@ export const pick = (r, a) => a[Math.floor(r() * a.length)];
 export const QUAL = { M: [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11], m7b5: [0, 3, 6, 10], dim: [0, 3, 6, 9], '9': [0, 4, 7, 10, 14], m6: [0, 3, 7, 9], mM7: [0, 3, 7, 11], '6': [0, 4, 7, 9], sus4: [0, 5, 7] };
 const SUFFIX = { M: '', m: 'm', '7': '7', m7: 'm7', maj7: 'maj7', m7b5: 'm7♭5', dim: '°7', '9': '9', m6: 'm6', mM7: 'm(maj7)', '6': '6', sus4: 'sus4' };
 export const NOTE = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+// key names as musicians write them (D♭ major but C♯ minor)
+export const MAJOR_KEY = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'], MINOR_KEY = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'B♭', 'B'];
 export const NOTE_S = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 export const chordName = (c, sharp) => (sharp ? NOTE_S : NOTE)[c.root % 12] + SUFFIX[c.q] + (c.bass !== undefined && c.bass % 12 !== c.root % 12 ? '/' + (sharp ? NOTE_S : NOTE)[c.bass % 12] : '');
 const tonesOf = c => QUAL[c.q].map(i => (c.root + i) % 12);
@@ -37,7 +39,7 @@ export class Song {
   finish() {
     let dur = 0; for (const t of this.tracks) { t.notes.sort((a, b) => a.t0 - b.t0 || a.p - b.p); for (const n of t.notes) dur = Math.max(dur, n.t1); }
     return { title: this.title, artist: this.artist || '', subtitle: this.subtitle || '', source: 'library', sourceNote: 'Built-in library', duration: dur, tempos: [{ t: 0, bpm: this.bpm }], timeSigs: [{ t: 0, num: this.num, den: this.den }],
-      tracks: this.tracks.filter(t => t.notes.length), chords: this.chords, lesson: this.lesson, yourTurn: this.yourTurn || null, keySig: { tonic: this.tonic % 12, minor: !!this.minor, fromFile: true }, qToSec: q => q * this.spq };
+      tracks: this.tracks.filter(t => t.notes.length), chords: this.chords, lesson: this.lesson, sections: this.sections || null, yourTurn: this.yourTurn || null, keySig: { tonic: this.tonic % 12, minor: !!this.minor, fromFile: true }, qToSec: q => q * this.spq };
   }
 }
 
@@ -92,10 +94,12 @@ export function comp(S, tr, chords, kind, o = {}) {
   for (const c of chords) {
     const tones = tonesOf(c.chord), q0 = c.q, d = c.d;
     if (kind === 'strum' || kind === 'strumHigh') {
-      const shape = guitarChord(c.chord, kind === 'strumHigh' ? 'high' : 'low'), pat = o.pattern || [[0, 'D', 1], [1, 'D', .8], [1.5, 'U', .7], [2.5, 'U', .7], [3, 'D', .9], [3.5, 'U', .7]];
+      let shape = guitarChord(c.chord, kind === 'strumHigh' ? 'high' : 'low');
+      if (o.range) { const [lo, hi] = o.range, ps = [...new Set(shape.map(n => { let p = n.p; while (p < lo) p += 12; while (p > hi) p -= 12; return p; }))].sort((a, b) => a - b).slice(-4); shape = ps.map(p => ({ p })); }
+      const pat = o.pattern || [[0, 'D', 1], [1, 'D', .8], [1.5, 'U', .7], [2.5, 'U', .7], [3, 'D', .9], [3.5, 'U', .7]];
       for (const [pq, dirn, acc] of pat) { if (pq >= d - 1e-6) continue; const list = dirn === 'D' ? shape : shape.slice().reverse(), use = dirn === 'U' ? list.slice(0, 4) : list;
         const next = pat.find(x => x[0] > pq + 1e-6); const len = Math.min((next ? next[0] : d) - pq, d - pq);
-        use.forEach((n, i) => S.note(tr, q0 + pq + i * .025, Math.max(.1, len - .03), n.p, vel * acc * (dirn === 'U' ? .85 : 1), { s: n.s, f: n.f })); }
+        use.forEach((n, i) => S.note(tr, q0 + pq + i * .025, Math.max(.1, len - .03), n.p, vel * acc * (dirn === 'U' ? .85 : 1), n.s !== undefined ? { s: n.s, f: n.f } : undefined)); }
     } else if (kind === 'power') {
       const shape = powerChord(c.chord), step = o.step || .5;
       for (let q = 0; q < d - 1e-6; q += step) shape.forEach(n => S.note(tr, q0 + q, step * .7, n.p, vel * (q % 1 === 0 ? 1 : .85), { s: n.s, f: n.f }));

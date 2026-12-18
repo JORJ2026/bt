@@ -23,6 +23,23 @@ export async function unzipEntry(buf, wanted) {
   throw new Error('No score inside this .gp file');
 }
 
+// every file in a zip archive: [{ name, bytes }] (folders and macOS metadata skipped)
+export async function unzipAll(buf, keep = () => true) {
+  const u = new Uint8Array(buf), d = new DataView(u.buffer, u.byteOffset, u.byteLength), out = [];
+  let e = u.length - 22; while (e >= 0 && d.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('Not a zip archive');
+  const n = d.getUint16(e + 10, true); let p = d.getUint32(e + 16, true);
+  for (let i = 0; i < n; i++) {
+    const method = d.getUint16(p + 10, true), csize = d.getUint32(p + 20, true), nl = d.getUint16(p + 28, true), xl = d.getUint16(p + 30, true), cl = d.getUint16(p + 32, true), lo = d.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+    if (name.endsWith('/') || /(^|\/)(__MACOSX|\.)/.test(name) || !keep(name)) continue;
+    const ln = d.getUint16(lo + 26, true), lx = d.getUint16(lo + 28, true), start = lo + 30 + ln + lx, data = u.subarray(start, start + csize);
+    if (method === 0) out.push({ name, bytes: data.slice() });
+    else if (method === 8) out.push({ name, bytes: new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()) });
+  }
+  return out;
+}
+
 const NV = { Whole: 4, Half: 2, Quarter: 1, Eighth: .5, '16th': .25, '32nd': .125, '64th': .0625, '128th': .03125, '256th': .015625 };
 const DYN = { PPP: 15, PP: 31, P: 47, MP: 63, MF: 79, F: 95, FF: 111, FFF: 127 };
 const STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };

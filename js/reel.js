@@ -19,10 +19,12 @@ export async function reelSource(entries, style, o) {
   let bg = null, bgScale = 0;
   const layer = { c: null };
   const card = (ctx, scale, draw, tv) => {
-    if (!bg || bgScale !== scale) { bg = mk(Math.round(1920 * scale), Math.round(1080 * scale)); const b = bg.getContext('2d'); b.setTransform(scale, 0, 0, scale, 0, 0); style.init(); style.background(b); bgScale = scale; layer.c = mk(bg.width, bg.height); }
+    if (!bg || bgScale !== scale) { bg = mk(Math.round(1920 * scale), Math.round(1080 * scale)); const b = bg.getContext('2d'); b.setTransform(scale, 0, 0, scale, 0, 0); style.init(); style.background(b); bgScale = scale; layer.c = mk(bg.width, bg.height); layer.t = mk(bg.width, bg.height); }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0);
     const lc = layer.c.getContext('2d'); lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, layer.c.width, layer.c.height); lc.setTransform(scale, 0, 0, scale, 0, 0);
-    const pen = new Pen(lc, style.palette, style.font, false, style.lineW || 1, !!style.clean); draw(pen, lc); style.finish(layer.c, ctx, scale, tv);
+    const tl = layer.t.getContext('2d'); tl.setTransform(1, 0, 0, 1, 0, 0); tl.clearRect(0, 0, layer.t.width, layer.t.height); tl.setTransform(scale, 0, 0, scale, 0, 0);
+    const pen = new Pen(lc, style.palette, style.font, false, style.lineW || 1, !!style.clean); pen.tctx = tl; pen.smallFont = style.smallFont; draw(pen, lc); style.finish(layer.c, ctx, scale, tv);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.drawImage(layer.t, 0, 0); ctx.restore();
   };
   return {
     duration: total,

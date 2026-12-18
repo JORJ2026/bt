@@ -1,6 +1,6 @@
 // Christmas carols: public-domain melodies (traditional / 18th–19th century), written out here note by note,
 // harmonised automatically and arranged for different bands. The arrangements are original to this app.
-import { Song, rng, comp, bass, drumBar, fill, NOTE, QUAL } from './band.js';
+import { Song, rng, comp, bass, drumBar, fill, NOTE, QUAL, MAJOR_KEY, MINOR_KEY } from './band.js';
 import { STY, INSTR, GRIDS } from './progressions.js';
 
 // melody in C (or A minor): "note:beats" separated by spaces, bars by "|"; a first bar shorter than the metre is a pickup
@@ -30,7 +30,7 @@ function parseMelody(c) {
 }
 export function carolEntry(n) {
   const c = CAROLS[n % CAROLS.length], k = Math.floor(n / CAROLS.length) % 8, style = (c.m[0] === 3 ? STYLE3 : STYLE4)[k];
-  const keyName = NOTE[c.key] + (c.minor ? ' minor' : ' major');
+  const keyName = (c.minor ? MINOR_KEY : MAJOR_KEY)[c.key % 12] + (c.minor ? ' minor' : ' major');
   return { col: 'christmas', n, title: `${String(n + 1).padStart(3, '0')} ${c.t} — ${STY[style].name}`, sub: `${c.by} · ${keyName} · public-domain melody`, carol: c, style, key: c.key, minor: !!c.minor };
 }
 // harmony: for each bar (or half bar) the diatonic chord that best fits the melody, ending V–I

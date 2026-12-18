@@ -207,16 +207,24 @@ function drumNote(ctx, dest, p, vel, t) {
   else if ([51, 59, 53].includes(p)) { hiss('bandpass', 6500, 1.2, .7, .18); tone(p === 53 ? 1200 : 800, p === 53 ? 1180 : 790, .5, .05); }
   else if (p === 54 || p === 69 || p === 70 || p === 82) hiss('highpass', 6000, 1, .12, .25);
   else if (p === 56) tone(560, 540, .2, .25);
+  else if (p === 76 || p === 77) tone(p === 76 ? 1900 : 1450, p === 76 ? 1850 : 1400, .06, .5);                       // woodblock (and the metronome)
+  else if (p === 75) tone(2500, 2450, .05, .45);                                                                          // claves
+  else if (p >= 60 && p <= 64) { const f = { 60: 420, 61: 330, 62: 300, 63: 260, 64: 200 }[p]; tone(f * 1.3, f, p === 62 ? .06 : .22, .55); if (p === 62) hiss('bandpass', 2000, 2, .04, .2); }   // bongos, congas
+  else if (p === 65 || p === 66) { tone(p === 65 ? 520 : 400, p === 65 ? 480 : 360, .25, .45); hiss('bandpass', 4000, 1, .08, .25); }   // timbales
+  else if (p === 67 || p === 68) tone(p === 67 ? 900 : 700, p === 67 ? 890 : 690, .18, .3);                              // agogo
+  else if (p === 80 || p === 81) { tone(4200, 4200, p === 81 ? .9 : .12, .12); tone(6100, 6100, p === 81 ? .7 : .1, .06); }   // triangle
+  else if (p === 73 || p === 74) hiss('bandpass', 3000, 2, p === 74 ? .3 : .12, .3);                                      // guiro
+  else if (p === 85) tone(2800, 2700, .04, .35);                                                                          // castanets
   else hiss('bandpass', 400 + (p % 12) * 150, 4, .15, .35);
 }
 
 // ───────── schedule notes of a song into a destination
 // parts: [{notes, model, program, drum, gain, pan, sfBank}], window [from, to) in song seconds, `at` = ctx time of song second 0
 export function humanizeSong(parts, amount, seed = 1) {
-  const r = rng(seed); for (const pt of parts) for (const n of pt.notes) { if (pt.drum || !amount) { n.hs = n.t0; n.hv = n.v; n.hd = n.t1 - n.t0; continue; }
-    n.hs = Math.max(0, n.t0 + gauss(r) * .012 * amount); n.hv = clamp(n.v * (1 + gauss(r) * .12 * amount), 1, 127); n.hd = Math.max(.03, (n.t1 - n.t0) * (1 + gauss(r) * .06 * amount)); }
+  const r = rng(seed); for (const pt of parts) for (const n of pt.notes) { if (pt.drum || !amount) { n.hs = n.t0; n.hv = n.v; n.hd = (n.sus ?? n.t1) - n.t0; continue; }
+    n.hs = Math.max(0, n.t0 + gauss(r) * .012 * amount); n.hv = clamp(n.v * (1 + gauss(r) * .12 * amount), 1, 127); n.hd = Math.max(.03, ((n.sus ?? n.t1) - n.t0) * (1 + gauss(r) * .06 * amount)); }
 }
-export function scheduleParts(ctx, dest, parts, from, to, at, sf) {
+export function scheduleParts(ctx, dest, parts, from, to, at, sf, rate = 1) {
   for (const pt of parts) {
     if (!pt._nodes || pt._nodes.ctx !== ctx || pt._nodes.dest !== dest) {           // per part: level, pan, one tone filter, one shared vibrato
       const pan = ctx.createStereoPanner(), g = ctx.createGain(); pan.pan.value = pt.pan; g.gain.value = pt.gain; g.connect(pan); pan.connect(dest);
@@ -229,19 +237,22 @@ export function scheduleParts(ctx, dest, parts, from, to, at, sf) {
       pt._nodes = { ctx, dest, input, vib };
     }
     const { input, vib } = pt._nodes;
-    for (const n of pt.notes) { const s = n.hs ?? n.t0; if (s < from || s >= to) continue; const tt = at + s; if (tt < ctx.currentTime - .01) continue;
-      const vel = n.hv ?? n.v, dur = n.hd ?? (n.t1 - n.t0), when = Math.max(tt, ctx.currentTime);
+    for (const n of pt.notes) { const s = n.hs ?? n.t0; if (s < from || s >= to) continue; const tt = at + s / rate; if (tt < ctx.currentTime - .01) continue;
+      const vel = n.hv ?? n.v, dur = (n.hd ?? ((n.sus ?? n.t1) - n.t0)) / rate, when = Math.max(tt, ctx.currentTime);
       if (sf && sf.bank) { if (pt.drum) drumNote(ctx, input, n.p, vel, when); else if (!sampledNote(ctx, input, sf.bank, pt.program, n.p, vel, when, dur, ['strings', 'pad', 'organ', 'brass', 'reed', 'flute', 'voice'].includes(pt.model))) synthNote(ctx, input, pt.model, n.p, vel, when, dur, vib); }
       else if (sf) sf2Note(ctx, input, sf, pt.drum ? 0 : pt.program, pt.drum ? 128 : 0, n.p, vel, when, dur, pt.drum ? 1.4 : 1.1);
       else if (pt.drum) drumNote(ctx, input, n.p, vel, when);
       else synthNote(ctx, input, pt.model, n.p, vel, when, dur, vib); }
   }
 }
-export function partsFor(board) {
-  const n = board.insts.length; let i = 0;
-  return board.insts.flatMap(it => it.tracks.map(tr => { const t = tr.track, drum = t.isDrum || it.kind === 'drums';
-    const model = modelFor(it.kind, t.program); const gain = drum ? .9 : model === 'bass' ? 1 : model === 'pad' || model === 'strings' ? .55 : .75;
-    return { notes: t.notes, model, program: t.program, drum, gain: gain / Math.sqrt(Math.max(1, n / 3)), pan: drum ? 0 : clamp(((i++ % 5) - 2) * .22, -.6, .6) }; }));
+// o: { mute: [instrument ids heard as silent], click: metronome on every beat }
+export function partsFor(board, o = {}) {
+  const mute = new Set(o.mute || []), list = board.insts.filter(it => it.kind !== 'tab' && !mute.has(it.id)), n = list.length; let i = 0;
+  const parts = list.flatMap(it => it.tracks.map(tr => { const t = tr.track, drum = t.isDrum || it.kind === 'drums';
+    const model = modelFor(it.kind, t.program); const gain = (drum ? .9 : model === 'bass' ? 1 : model === 'pad' || model === 'strings' ? .55 : .75) * (t.vol ?? 1);
+    return { notes: t.notes, model, program: t.program, drum, gain: gain / Math.sqrt(Math.max(1, n / 3)), pan: drum ? 0 : t.pan != null ? clamp(t.pan * .8, -.8, .8) : clamp(((i++ % 5) - 2) * .22, -.6, .6) }; }));
+  if (o.click && board.beats) parts.push({ notes: board.beats().map(([t, down]) => ({ t0: t, t1: t + .05, p: down ? 76 : 77, v: down ? 110 : 80 })), model: 'drums', program: 0, drum: true, gain: .7, pan: 0 });
+  return parts;
 }
 // render [from,to) seconds of a song offline (with a pre-roll so rooms and compressors are warm), returns AudioBuffer of to-from
 export async function renderSegment(board, opts, from, to, sr = 48000) {
@@ -257,13 +268,15 @@ export async function renderSegment(board, opts, from, to, sr = 48000) {
 // live preview: schedule ahead while playing
 export class LivePlayer {
   constructor() { this.ctx = null; this.timer = null; }
-  start(board, opts, songTime) {
+  // rate < 1 plays slower for practice (same pitch: the notes are made at their own pitch, only later)
+  start(board, opts, songTime, rate = 1, volume = 1) {
     this.stop(); if (this.ctx) { try { this.ctx.close(); } catch {} } const ctx = this.ctx = new AudioContext({ latencyHint: 'playback' }); ctx.resume();
-    const chain = buildChain(ctx, opts.preset, ctx.currentTime); chain.output.connect(ctx.destination); this.chain = chain;
-    const at = ctx.currentTime + .15 - songTime; this.at = at; let done = songTime;
-    const tick = () => { const now = ctx.currentTime - at, until = now + .6; if (until > done) { scheduleParts(ctx, chain.input, opts.parts, done, until, at, opts.sf); done = until; } };
+    const chain = buildChain(ctx, opts.preset, ctx.currentTime), vol = this.vol = ctx.createGain(); vol.gain.value = volume; chain.output.connect(vol); vol.connect(ctx.destination); this.chain = chain; this.rate = rate;
+    const at = ctx.currentTime + .15 - songTime / rate; this.at = at; let done = songTime;
+    const tick = () => { const now = (ctx.currentTime - at) * rate, until = now + .6 * rate; if (until > done) { scheduleParts(ctx, chain.input, opts.parts, done, until, at, opts.sf, rate); done = until; } };
     tick(); this.timer = setInterval(tick, 120);
   }
-  time() { return this.ctx ? this.ctx.currentTime - this.at : 0; }
+  setVolume(v) { if (this.vol) this.vol.gain.setTargetAtTime(v, this.ctx.currentTime, .03); }
+  time() { return this.ctx ? (this.ctx.currentTime - this.at) * (this.rate || 1) : 0; }
   stop() { if (this.timer) clearInterval(this.timer); this.timer = null; if (this.chain) { try { this.chain.output.disconnect(); } catch {} this.chain = null; } if (this.ctx) { try { this.ctx.close(); } catch {} this.ctx = null; } }
 }
