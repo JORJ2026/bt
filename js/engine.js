@@ -1,0 +1,128 @@
+// The board: builds the instruments for a song, lays them out, bakes the static chalk once, and draws any frame.
+import { Pen } from './pen.js';
+import { makeInstrument, guessKind, KINDS } from './instruments.js';
+import { findKey, makeSpeller, fmtTime } from './theory.js';
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+// Song → instrument specs (one per track; a "left hand" piano part joins its right hand on one keyboard)
+export function planInstruments(song, overrides = {}) {
+  const specs = [];
+  song.tracks.forEach((tr, i) => {
+    const id = trackId(tr, i), ov = overrides[id] || {};
+    const kind = ov.kind || guessKind(tr);
+    specs.push({ id, kind, name: tr.name, tracks: [{ track: tr }], hidden: !!ov.hidden, order: i });
+  });
+  // merge piano hands
+  const kb = s => KINDS[s.kind]?.cls === 'Keyboard';
+  for (const s of specs) {
+    if (!kb(s) || s.merged || !/left|\blh\b|l\.h\./i.test(s.name)) continue;
+    const base = s.name.replace(/\s*(left hand|lh|l\.h\.)\s*/i, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    const mate = specs.find(o => o !== s && !o.merged && kb(o) && o.kind === s.kind && (/right|\brh\b/i.test(o.name) || o.name.trim().toLowerCase() === base || o.name.toLowerCase().startsWith(base)));
+    if (mate && !(overrides[s.id]?.separate)) { mate.tracks.push(s.tracks[0]); s.merged = mate.id; mate.name = mate.name.replace(/\s*(right hand|rh|r\.h\.)\s*/i, ' ').trim() || mate.name; mate.hands = true; }
+  }
+  return specs.filter(s => !s.merged);
+}
+export const trackId = (tr, i) => `${i}:${(tr.name || '').trim()}`;
+
+// Rows of instruments: try every way of breaking the (ordered) list into rows and keep the one where the
+// worst-served instrument is as large as possible compared with the height it wants (ties: more drawn area).
+const IDEAL = { Keyboard: 170, Mallets: 150, Fretted: 190, Bowed: 230, Section: 300, Harp: 380, Drums: 300, Trumpet: 220, Horn: 260, Trombone: 200, Flute: 130, Sax: 190, Harmonica: 150, Bandoneon: 250, Staff: 200 };
+export function autoLayout(insts, area) {
+  const W = area.w, H = area.h, gap = 18, lab = 30, n = insts.length; if (!n) return {};
+  const items = insts.map((it, i) => ({ it, a: it.aspect, ideal: IDEAL[it.constructor.name] || 200, i }));
+  // wide instruments keep the track order; compact ones (drums, harp, horns) go last so they can share rows
+  const ord = [...items.filter(x => x.a >= 2.2), ...items.filter(x => x.a < 2.2)];
+  let best = null;
+  const evalRows = rows => {
+    const hs = rows.map(r => { const A = r.reduce((s, x) => s + x.a, 0); return (W - gap * (r.length - 1)) / A; });   // body heights at full width
+    const tot = hs.reduce((s, h) => s + h + lab, 0) + gap * (rows.length - 1);
+    const k = Math.min((H - rows.length * lab - gap * (rows.length - 1)) / hs.reduce((s, h) => s + h, 0), 1);
+    let worst = Infinity, area = 0;
+    rows.forEach((r, ri) => { const h = hs[ri] * k; for (const x of r) { worst = Math.min(worst, h / x.ideal); area += h * h * x.a; } });
+    return { score: Math.min(worst, 1.25) * 1e6 + area / 1e3, k, hs };
+  };
+  const rec = (i, rows) => {
+    if (i === ord.length) { const e = evalRows(rows); if (!best || e.score > best.score) best = { ...e, rows: rows.map(r => r.slice()) }; return; }
+    if (rows.length) { rows[rows.length - 1].push(ord[i]); if (rows[rows.length - 1].length <= 4) rec(i + 1, rows); rows[rows.length - 1].pop(); }
+    if (rows.length < 7) { rows.push([ord[i]]); rec(i + 1, rows); rows.pop(); }
+  };
+  rec(0, []);
+  const out = {}, { rows, k, hs } = best;
+  const usedH = rows.reduce((s, r, ri) => s + hs[ri] * k + lab, 0) + gap * (rows.length - 1);
+  let y = area.y + Math.max(0, (H - usedH) / 2);
+  rows.forEach((r, ri) => {
+    const h = hs[ri] * k, rowW = r.reduce((s, x) => s + x.a * h, 0) + gap * (r.length - 1), extra = Math.max(0, W - rowW);
+    let x = area.x + extra / 2 * (r.length === 1 ? 1 : 0);
+    for (const it of r) { const w = it.a * h + (r.length > 1 ? extra / r.length : 0); out[it.it.id] = { x, y, w, h: h + lab }; x += w + gap; }
+    y += h + lab + gap;
+  });
+  return out;
+}
+
+export class Board {
+  constructor(song, style, opts = {}) {
+    this.song = song; this.style = style; this.opts = opts;
+    this.key = song.keySig || findKey(song.tracks); this.sp = makeSpeller(this.key);
+    const specs = planInstruments(song, opts.overrides || {});
+    this.specs = specs;
+    this.insts = specs.filter(s => !s.hidden).map(s => makeInstrument({ ...s, sp: this.sp, useTab: opts.useTab !== false }));
+    this.duration = song.duration;
+    this.intro = opts.intro ?? 2.5; this.outro = opts.outro ?? 2;
+    style.init();
+    this.relayout(opts.layout || {});
+  }
+  get videoDuration() { return this.intro + this.duration + this.outro; }
+  relayout(custom = {}) {
+    this.auto = autoLayout(this.insts, this.style.area);
+    this.rects = {};
+    for (const it of this.insts) { const r = custom[it.id] || this.auto[it.id]; this.rects[it.id] = r; it.layout(r); }
+    this.baked = null;
+  }
+  // static layers: background canvas and recorded chalk ops
+  bake(scale) {
+    if (this.baked && this.baked.scale === scale) return this.baked;
+    const W = Math.round(1920 * scale), Hh = Math.round(1080 * scale);
+    const bg = mk(W, Hh), bc = bg.getContext('2d'); bc.setTransform(scale, 0, 0, scale, 0, 0); this.style.background(bc);
+    const rec = new Pen(null, this.style.palette, this.style.font, true, this.style.lineW || 1);
+    // header: title, artist and key
+    const hd = this.style.header, s = this.song;
+    rec.group = -1;
+        const meta = [s.artist, this.sp.keyName, s.tempos?.[0] ? Math.round(s.tempos[0].bpm) + ' bpm' : '', s.timeSigs?.[0] ? `${s.timeSigs[0].num}/${s.timeSigs[0].den}` : ''].filter(Boolean).join('  ·  ');
+    const mc = document.createElement('canvas').getContext('2d'); mc.font = `38px ${this.style.font}`; const tw = mc.measureText(s.title || 'Untitled').width;
+    let tsz = 38; if (tw > 1100) tsz = Math.max(22, 38 * 1100 / tw);
+    rec.text(meta, hd.x + Math.min(1300, tw * tsz / 38 + 36), hd.y + 34, { size: 22, a: .6 });
+    rec.text(s.title || 'Untitled', hd.x, hd.y + 36, { size: tsz });
+    rec.line(hd.x, hd.y + hd.h - 2, hd.x + hd.w, hd.y + hd.h - 2, { w: 1.4, a: .35 });
+    this.insts.forEach((it, i) => { rec.group = i; it.drawStatic(rec); });
+    const ops = rec.ops;
+    const chalk = mk(W, Hh), cc = chalk.getContext('2d'); cc.setTransform(scale, 0, 0, scale, 0, 0); for (const op of ops) op.draw(cc, 1);
+    const base = mk(W, Hh), b = base.getContext('2d'); b.drawImage(bg, 0, 0); this.style.finish(chalk, b, scale, -1); if (this.style.post) this._post = true;
+    const layer = mk(W, Hh);
+    this.baked = { scale, W, H: Hh, bg, ops, base, layer };
+    return this.baked;
+  }
+  // draw video time tv into ctx (canvas of the bake size)
+  render(ctx, tv, scale) {
+    const B = this.bake(scale), t = tv - this.intro, L = B.layer, lc = L.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (tv < this.intro && this.intro > 0) {
+      ctx.drawImage(B.bg, 0, 0);
+      lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, B.W, B.H); lc.setTransform(scale, 0, 0, scale, 0, 0);
+      Pen.replay(lc, B.ops, clamp(tv / (this.intro * .92)));
+      this.style.finish(L, ctx, scale, tv);
+      return;
+    }
+    ctx.drawImage(B.base, 0, 0);
+    lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, B.W, B.H); lc.setTransform(scale, 0, 0, scale, 0, 0);
+    const pen = new Pen(lc, this.style.palette, this.style.font, false, this.style.lineW || 1);
+    for (const it of this.insts) it.draw(pen, t);
+    // clock and progress line
+    const hd = this.style.header, d = this.duration, u = clamp(t / d);
+    pen.text(`${fmtTime(Math.min(t, d))} / ${fmtTime(d)}`, hd.x + hd.w, hd.y + 34, { size: 24, align: 'right', a: .8 });
+    const sl = this.style.slate, py = sl.y + sl.h - 14;
+    pen.line(sl.x + 30, py, sl.x + 30 + (sl.w - 60) * u, py, { w: 2.4, c: 'accent', a: .8, wob: 0 });
+    pen.fillCircle(sl.x + 30 + (sl.w - 60) * u, py, 4, { c: 'accent' });
+    this.style.finish(L, ctx, scale, tv);
+  }
+}

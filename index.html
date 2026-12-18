@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chalk Band — animated instruments from MIDI and Guitar Pro</title>
+<meta name="description" content="Import MIDI or Guitar Pro files (or a whole folder), watch every track drawn as its real instrument on a classroom blackboard or in 98 other looks, and export MP4 videos with your own recording or a built-in sound engine.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Inter:wght@400;500;600&family=Noto+Music&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1>Chalk Band</h1>
+  <p class="tag">every track, drawn as its instrument</p>
+  <label class="stylepick">Look <select id="style"></select></label>
+</header>
+
+<main class="app">
+  <aside class="lib">
+    <div id="drop" class="drop">
+      <p><b>Drop MIDI, Guitar Pro or a whole folder here</b><br><small>.mid .gp3 .gp4 .gp5 .gp — plus .mp3/.wav recordings with the same name</small></p>
+      <div class="row">
+        <label class="btn">Add files<input id="files" type="file" multiple accept=".mid,.midi,.kar,.gp3,.gp4,.gp5,.gp,.gpif,.mp3,.wav,.ogg,.m4a,.flac,.aac,.sf2" hidden></label>
+        <label class="btn">Add folder<input id="folder" type="file" webkitdirectory multiple hidden></label>
+      </div>
+    </div>
+    <div class="libhead"><span id="count">No songs yet</span><button id="clear" class="link" hidden>Clear</button></div>
+    <ol id="songs" class="songs"></ol>
+  </aside>
+
+  <section class="stage">
+    <div class="screen" id="screen">
+      <canvas id="view" width="1920" height="1080"></canvas>
+      <canvas id="overlay" width="1920" height="1080"></canvas>
+      <div id="busy" class="busy" hidden><span></span></div>
+    </div>
+    <div class="transport">
+      <button id="play" class="round" aria-label="Play">▶</button>
+      <span id="time" class="time">0:00 / 0:00</span>
+      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+      <label class="tog"><input id="edit" type="checkbox"> Arrange</label>
+      <button id="resetLayout" class="link">Reset layout</button>
+    </div>
+    <p id="hint" class="hint">Arrange: drag an instrument to move it, drag its corner to resize. The arrangement is kept for every song with the same band.</p>
+    <div id="msg" class="msg" role="status"></div>
+  </section>
+
+  <aside class="side">
+    <details open><summary>Sound</summary>
+      <label>Soundtrack <select id="audioSrc"></select></label>
+      <div class="row"><label class="btn small">Add recording…<input id="addAudio" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" hidden></label>
+        <label class="btn small">Load SoundFont…<input id="addSf" type="file" accept=".sf2" hidden></label></div>
+      <label>Recording offset <span id="offv">0 ms</span><input id="offset" type="range" min="-2000" max="2000" step="10" value="0"></label>
+      <label>Realism <select id="preset"></select></label>
+      <label>Human feel <span id="humv">50%</span><input id="human" type="range" min="0" max="100" value="50"></label>
+      <p class="note">Built-in sound uses EasyMix Studio’s “make MIDI sound real” treatment: human timing, instrument body, room, glue.</p>
+    </details>
+    <details open><summary>Tracks</summary>
+      <ul id="tracks" class="tracks"></ul>
+      <label class="tog"><input id="useTab" type="checkbox" checked> Use Guitar Pro fingering when there is one</label>
+    </details>
+    <details open><summary>Video</summary>
+      <div class="grid2">
+        <label>Size <select id="res"><option value="1280">720p</option><option value="1920" selected>1080p</option><option value="2560">1440p</option><option value="3840">4K</option></select></label>
+        <label>Frames <select id="fps"><option>24</option><option selected>30</option><option>60</option></select></label>
+        <label>Quality <select id="quality"><option value=".045">Small</option><option value=".07" selected>Standard</option><option value=".12">High</option></select></label>
+        <label>Intro <select id="intro"><option value="0">None</option><option value="2.5" selected>Board draws itself</option></select></label>
+      </div>
+      <button id="export" class="btn wide primary">Export this song as MP4</button>
+      <button id="exportAll" class="btn wide">Export all songs</button>
+      <div id="prog" class="prog" hidden><div class="bar"><i></i></div><span></span><button id="cancel" class="link">Cancel</button></div>
+      <p class="note" id="codecNote"></p>
+    </details>
+    <p class="credits">Looks after the <a href="https://github.com/lemomo-ai/lemo-opuscar">Lemo-Opuscar</a> style library (MIT); chalkboard ported from its Chalkboard style. Sound treatment after EasyMix Studio. MP4 muxing by <a href="https://github.com/Vanilagy/mp4-muxer">mp4-muxer</a>.</p>
+  </aside>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
